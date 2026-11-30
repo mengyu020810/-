@@ -334,7 +334,9 @@
         var item = String(d.item == null ? "" : d.item).trim();
         if (!item) continue;
         var dup = false;
-        for (var c = 0; c < st.calls.length; c++) if (st.calls[c].item === item) dup = true;
+        for (var c = 0; c < st.calls.length; c++) {
+          if (st.calls[c].item === item && st.calls[c].by === rc) { dup = true; break; }
+        }
         if (dup) continue;
         st.calls.push({ item: item, by: rc });
       } else if (t === "lose") {
