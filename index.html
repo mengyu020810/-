@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bingo 双人联机对战</title>
+<style>
+  :root {
+    --bg: #eef2f9; --card: #fff; --ink: #1f2937; --muted: #6b7280;
+    --line: #d9dfef; --a: #ef4444; --b: #3b82f6; --brand: #4f46e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(1000px 500px at 15% -10%, #dfe6ff, transparent 60%), var(--bg);
+  }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-bottom: 1px solid var(--line);
+    background: rgba(255,255,255,.85); backdrop-filter: blur(6px);
+  }
+  h1 { margin: 0; font-size: 17px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: #eef2ff; color: var(--brand);
+  }
+  .badge .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); }
+  .badge.a { background: #fee2e2; color: #b91c1c; }
+  .badge.a .dot { background: var(--a); }
+  .badge.b { background: #dbeafe; color: #1d4ed8; }
+  .badge.b .dot { background: var(--b); }
+  .settings { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  input[type="number"] { width: 58px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  button {
+    font: inherit; font-size: 13px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 8px; padding: 6px 12px; transition: .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(135deg, var(--brand), #7c3aed); color: #fff; border: none; }
+  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.06); }
+
+  main { flex: 1; display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; padding: 18px; }
+  .me { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .me h2 { margin: 0; font-size: 15px; }
+  .ready-btn { padding: 9px 22px; font-size: 14px; }
+  .board {
+    display: grid; grid-template-columns: repeat(var(--n, 4), 1fr);
+    gap: 6px; width: min(88vw, 430px); padding: 10px;
+    background: var(--card); border: 2px solid var(--line); border-radius: 16px;
+    transition: border-color .2s;
+  }
+  .board.myturn { border-color: var(--brand); box-shadow: 0 10px 30px rgba(79,70,229,.12); }
+  .cell {
+    aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; background: #f7f9ff; border: 1px solid #e6ebff;
+    font-size: clamp(14px, 3vw, 22px); font-weight: 600; color: #334155;
+    user-select: none; transition: .18s;
+  }
+  .cell.marked { color: #fff; border-color: transparent; background: linear-gradient(150deg, #6366f1, #4f46e5); }
+  .cell.win { outline: 3px solid #f59e0b; outline-offset: -3px; animation: pulse .8s infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 0 rgba(245,158,11,0); } to { box-shadow: 0 0 18px rgba(245,158,11,.9); } }
+
+  .side { width: min(88vw, 300px); display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .turn { font-size: 18px; font-weight: 700; }
+  .turn.mine { color: var(--brand); }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #f3f4f6; color: var(--muted); }
+  .chip.used { background: #fff; border: 1px solid var(--line); text-decoration: line-through; opacity: .5; }
+  .chip.last { background: var(--brand); color: #fff; border: none; text-decoration: none; opacity: 1; }
+  .stat { display: flex; justify-content: space-between; font-size: 13px; margin: 3px 0; }
+
+  footer {
+    position: sticky; bottom: 0; border-top: 1px solid var(--line);
+    background: rgba(255,255,255,.96); backdrop-filter: blur(8px); padding: 10px 16px 14px;
+  }
+  .status { text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; margin-bottom: 8px; }
+  .status.err { color: #dc2626; }
+  .status.ok { color: #059669; }
+  .input-row { display: flex; gap: 8px; max-width: 620px; margin: 0 auto; }
+  #num { flex: 1; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; outline: none; }
+  #num:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+  .hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(15,23,42,.5); z-index: 20; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .overlay .box { background: #fff; border-radius: 20px; padding: 26px 30px; text-align: center; max-width: 380px; width: 100%; }
+  .overlay h3 { margin: 0 0 8px; font-size: 22px; }
+  .overlay p { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <h1>🎲 Bingo 双人联机</h1>
+    <span id="roleBadge" class="badge"><span class="dot"></span><span id="roleText">连接中…</span></span>
+  </div>
+  <div class="settings">
+    <label>规格 <input id="size" type="number" min="3" max="7" value="4"> × <span id="sizeText">4</span></label>
+    <label>获胜线数 <input id="target" type="number" min="1" max="6" value="2"></label>
+    <button id="btn-config">应用设置</button>
+    <button id="btn-restart">重开一局</button>
+    <button id="btn-leave">退出房间</button>
+  </div>
+</header>
+
+<main>
+  <section class="me">
+    <h2>我的棋盘</h2>
+    <button id="btn-ready" class="primary ready-btn" style="display:none">准备游戏</button>
+    <div class="board" id="board"></div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>当前回合</h3>
+      <div class="turn" id="turnText">连接中…</div>
+      <div class="sub" id="turnSub"></div>
+    </div>
+    <div class="card">
+      <h3>准备状态</h3>
+      <div class="stat"><span>我</span><b id="myReadyText">—</b></div>
+      <div class="stat"><span>对手</span><b id="oppReadyText">—</b></div>
+    </div>
+    <div class="card">
+      <h3>比分</h3>
+      <div class="stat"><span>玩家 A</span><b id="scoreA">0</b></div>
+      <div class="stat"><span>玩家 B</span><b id="scoreB">0</b></div>
+    </div>
+    <div class="card">
+      <h3>已叫数字</h3>
+      <div class="chips" id="called"></div>
+    </div>
+    <div class="card">
+      <h3>我的进度</h3>
+      <div class="stat"><span>已连成</span><b id="doneLines">0</b></div>
+      <div class="stat"><span>目标</span><b id="targetText">2</b></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="status" id="status">正在连接服务器…</div>
+  <div class="input-row">
+    <input id="num" inputmode="numeric" autocomplete="off" placeholder="输入数字后回车叫号" />
+    <button class="primary" id="btn-call">叫号</button>
+  </div>
+  <div class="hint">你叫的数字会点亮「对方」的棋盘；谁先让对方棋盘连成 N 条线，谁获胜。每人只能看到自己的棋盘。</div>
+</footer>
+
+<div class="overlay" id="overlay">
+  <div class="box">
+    <h3 id="ovTitle">—</h3>
+    <p id="ovText"></p>
+    <button class="primary" id="btn-again">再来一局</button>
+  </div>
+</div>
+
+<div class="overlay" id="exitOverlay">
+  <div class="box">
+    <h3>你已退出房间</h3>
+    <p>位置已被释放，其他人可以加入；你也可以重新进入。</p>
+    <button class="primary" id="btn-reenter">重新进入</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var pid = (function () {
+    var p = sessionStorage.getItem("bingo_pid");
+    if (!p) {
+      p = "p" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      sessionStorage.setItem("bingo_pid", p);
+    }
+    return p;
+  })();
+
+  var state = null;
+  var builtN = 0;
+  var busy = false;
+  var exited = false;
+  var rejoining = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var boardEl = $("board");
+  var statusEl = $("status");
+  var overlay = $("overlay");
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+
+  async function post(path, body) {
+    var res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ pid: pid }, body || {}))
+    });
+    return res.json();
+  }
+
+  async function join() {
+    try {
+      var r = await post("/join", {});
+      if (r.role === null) {
+        setStatus("房间已满（只能两个人玩），请稍后再试。", "err");
+      }
+    } catch (e) {
+      setStatus("连接失败：" + e.message, "err");
+    }
+  }
+
+  async function sync() {
+    if (exited) return;
+    try {
+      var res = await fetch("/state?pid=" + encodeURIComponent(pid), { cache: "no-store" });
+      var s = await res.json();
+      state = s;
+      render(s);
+    } catch (e) {
+      setStatus("连接中断，正在重试…", "err");
+    }
+  }
+
+  function buildBoard(n) {
+    boardEl.style.setProperty("--n", n);
+    boardEl.innerHTML = "";
+    for (var i = 0; i < n * n; i++) {
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      boardEl.appendChild(cell);
+    }
+    builtN = n;
+  }
+
+  function render(s) {
+    if (!s || s.role === null) {
+      if (exited) {
+        $("roleText").textContent = "已退出";
+        $("turnText").textContent = "已退出房间";
+        return;
+      }
+      $("roleText").textContent = s && s.full ? "房间已满" : "等待加入…";
+      $("turnText").textContent = s && s.full ? "房间已满（两人在玩）" : "未加入";
+      $("num").disabled = true;
+      $("btn-call").disabled = true;
+      if (s && s.full) setStatus("房间已满，等其中一人退出后再试。", "err");
+      else if (s && !rejoining) {
+        rejoining = true;
+        setStatus("会话已断开，正在重新加入…");
+        join().then(function () { rejoining = false; return sync(); });
+      }
+      return;
+    }
+
+    var role = s.role;
+    $("roleText").textContent = "你是玩家 " + role;
+    $("roleBadge").className = "badge " + role.toLowerCase();
+
+    $("size").value = s.n;
+    $("sizeText").textContent = s.n;
+    $("target").value = s.target;
+    $("targetText").textContent = s.target;
+    $("scoreA").textContent = s.scores.A;
+    $("scoreB").textContent = s.scores.B;
+    $("doneLines").textContent = s.done_lines;
+
+    if (builtN !== s.n) buildBoard(s.n);
+    var cells = boardEl.children;
+    var winSet = {};
+    (s.winCells || []).forEach(function (i) { winSet[i] = true; });
+    for (var i = 0; i < cells.length; i++) {
+      cells[i].textContent = s.board[i];
+      cells[i].classList.toggle("marked", !!s.marked[i]);
+      cells[i].classList.toggle("win", !!winSet[i]);
+    }
+
+    var started = !!s.started;
+    var myTurn = started && !s.over && s.turn === role;
+    boardEl.classList.toggle("myturn", myTurn);
+
+    var readyBtn = $("btn-ready");
+    var canReady = !!s.bothPresent && !started && !s.over;
+    readyBtn.style.display = canReady ? "" : "none";
+    readyBtn.textContent = s.myReady ? "已准备，等待对手…" : "准备游戏";
+    readyBtn.disabled = !!s.myReady;
+
+    $("myReadyText").textContent = s.myReady ? "✓ 已准备" : "—";
+    $("oppReadyText").textContent = s.oppReady ? "✓ 已准备" : "—";
+
+    if (s.over) {
+      $("turnText").textContent = "本局结束";
+      $("turnSub").textContent = "";
+    } else if (!s.opponentJoined) {
+      $("turnText").textContent = "等待对手加入";
+      $("turnSub").textContent = "把网址发给朋友，他打开后自动成为玩家 B";
+    } else if (!started) {
+      $("turnText").textContent = s.myReady ? "已准备" : "等待开始";
+      $("turnSub").textContent = s.myReady
+        ? "等待对手点「准备游戏」"
+        : "双方都点「准备游戏」后自动开始";
+    } else if (myTurn) {
+      $("turnText").textContent = "轮到你了";
+      $("turnSub").textContent = "输入一个还没被叫过的数字";
+    } else {
+      $("turnText").textContent = "轮到对方";
+      $("turnSub").textContent = "等待玩家 " + s.opponent + " 叫号";
+    }
+
+    // 已叫数字
+    var called = $("called");
+    called.innerHTML = "";
+    var used = {};
+    s.called.forEach(function (x) { used[x] = true; });
+    var last = s.called.length ? s.called[s.called.length - 1] : null;
+    for (var v = 1; v <= s.n * s.n; v++) {
+      var chip = document.createElement("span");
+      chip.className = "chip" + (used[v] ? " used" : "") + (v === last ? " last" : "");
+      chip.textContent = v;
+      called.appendChild(chip);
+    }
+
+    // 输入可用性
+    var canCall = started && !s.over && s.opponentJoined && myTurn;
+    $("num").disabled = !canCall;
+    $("btn-call").disabled = !canCall;
+    $("btn-config").disabled = false;
+    $("btn-restart").disabled = false;
+
+    if (!s.over) {
+      if (!s.opponentJoined) setStatus("等待对手加入…（把网址发给朋友）");
+      else if (!started) {
+        if (s.myReady) setStatus("你已准备，等待对手点「准备游戏」…", "ok");
+        else setStatus("双方都点「准备游戏」后自动开始。", "ok");
+      }
+      else if (myTurn) setStatus("轮到你了，输入数字叫号。", "ok");
+      else setStatus("等待玩家 " + s.opponent + " 叫号…");
+      overlay.classList.remove("show");
+    } else {
+      var win = s.winner === role;
+      $("ovTitle").textContent = win ? "🎉 你赢了！" : "😵 你输了";
+      $("ovText").textContent = win
+        ? "你让对方的棋盘连成了 " + s.target + " 条线。"
+        : "对方让你的棋盘连成了 " + s.target + " 条线。";
+      overlay.classList.add("show");
+    }
+  }
+
+  async function callNumber() {
+    if (busy) return;
+    var raw = $("num").value.trim();
+    if (!/^\d+$/.test(raw)) { setStatus("请输入一个整数。", "err"); return; }
+    busy = true;
+    try {
+      var r = await post("/action", { type: "call", num: parseInt(raw, 10) });
+      if (!r.ok) setStatus(r.error, "err");
+      else { $("num").value = ""; setStatus("已叫号。", "ok"); }
+      await sync();
+    } catch (e) {
+      setStatus("网络错误：" + e.message, "err");
+    } finally {
+      busy = false;
+      $("num").focus();
+    }
+  }
+
+  $("btn-ready").addEventListener("click", async function () {
+    var r = await post("/action", { type: "ready", ready: true });
+    if (!r.ok) setStatus(r.error, "err");
+    await sync();
+  });
+
+  $("btn-call").addEventListener("click", callNumber);  $("num").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); callNumber(); }
+  });
+
+  $("btn-config").addEventListener("click", async function () {
+    var n = parseInt($("size").value, 10);
+    var t = parseInt($("target").value, 10);
+    var r = await post("/action", { type: "config", n: n, target: t });
+    if (!r.ok) setStatus(r.error, "err");
+    else setStatus("设置已应用，棋盘重新开始。", "ok");
+    await sync();
+  });
+
+  $("btn-restart").addEventListener("click", async function () {
+    var r = await post("/action", { type: "restart" });
+    if (!r.ok) setStatus(r.error, "err");
+    overlay.classList.remove("show");
+    await sync();
+  });
+
+  $("btn-again").addEventListener("click", async function () {
+    await post("/action", { type: "restart" });
+    overlay.classList.remove("show");
+    await sync();
+  });
+
+  $("btn-leave").addEventListener("click", async function () {
+    if (!confirm("确定退出房间？你的位置会释放，其他人可以加入。")) return;
+    try { await post("/leave", {}); } catch (e) { /* 忽略 */ }
+    exited = true;
+    overlay.classList.remove("show");
+    $("exitOverlay").classList.add("show");
+    setStatus("已退出房间，位置已释放。", "ok");
+  });
+
+  $("btn-reenter").addEventListener("click", async function () {
+    $("exitOverlay").classList.remove("show");
+    exited = false;
+    await join();
+    await sync();
+  });
+
+  window.addEventListener("pagehide", function () {
+    if (exited) return;
+    try {
+      navigator.sendBeacon("/leave", new Blob([JSON.stringify({ pid: pid })], { type: "application/json" }));
+    } catch (e) { /* 忽略 */ }
+  });
+
+  (async function boot() {
+    await join();
+    await sync();
+    setInterval(sync, 800);
+  })();
+})();
+</script>
+</body>
+</html>
