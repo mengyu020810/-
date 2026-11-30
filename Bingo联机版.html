@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bingo 双人对战 · 联机版</title>
+<style>
+  :root { --bg:#eef2f9; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#d9dfef; --a:#ef4444; --b:#3b82f6; --brand:#4f46e5; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:var(--ink); background:radial-gradient(1000px 500px at 15% -10%, #dfe6ff, transparent 60%), var(--bg); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:12px 18px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.85); }
+  h1 { margin:0; font-size:17px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; background:#eef2ff; color:var(--brand); }
+  .badge .dot { width:9px; height:9px; border-radius:50%; background:var(--brand); }
+  .badge.a { background:#fee2e2; color:#b91c1c; } .badge.a .dot { background:var(--a); }
+  .badge.b { background:#dbeafe; color:#1d4ed8; } .badge.b .dot { background:var(--b); }
+  .settings { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+  input[type="number"] { width:56px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  button { font:inherit; font-size:13px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; padding:6px 12px; }
+  button:hover:not(:disabled) { border-color:var(--brand); color:var(--brand); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:linear-gradient(135deg,var(--brand),#7c3aed); color:#fff; border:none; }
+  main { flex:1; display:flex; flex-wrap:wrap; gap:22px; justify-content:center; padding:18px; }
+  .me { display:flex; flex-direction:column; gap:10px; align-items:center; }
+  .me h2 { margin:0; font-size:15px; }
+  .ready-btn { padding:9px 22px; font-size:14px; }
+  .board { display:grid; grid-template-columns:repeat(var(--n,4),1fr); gap:6px; width:min(88vw,430px); padding:10px; background:var(--card); border:2px solid var(--line); border-radius:16px; }
+  .board.myturn { border-color:var(--brand); }
+  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#f7f9ff; border:1px solid #e6ebff; font-size:clamp(13px,2.9vw,22px); font-weight:600; color:#334155; }
+  .cell.marked { color:#fff; border-color:transparent; background:linear-gradient(150deg,#6366f1,#4f46e5); }
+  .cell.win { outline:3px solid #f59e0b; outline-offset:-3px; }
+  .side { width:min(88vw,300px); display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .card h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+  .turn { font-size:18px; font-weight:700; }
+  .sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .stat { display:flex; justify-content:space-between; font-size:13px; margin:3px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chip { font-size:11px; padding:2px 7px; border-radius:999px; background:#f3f4f6; color:var(--muted); }
+  .chip.used { background:#fff; border:1px solid var(--line); text-decoration:line-through; opacity:.5; }
+  .chip.last { background:var(--brand); color:#fff; border:none; text-decoration:none; opacity:1; }
+  footer { position:sticky; bottom:0; border-top:1px solid var(--line); background:rgba(255,255,255,.96); padding:10px 16px 14px; }
+  .status { text-align:center; font-size:13px; color:var(--muted); min-height:20px; margin-bottom:8px; }
+  .status.err { color:#dc2626; } .status.ok { color:#059669; }
+  .input-row { display:flex; gap:8px; max-width:620px; margin:0 auto; }
+  #num { flex:1; padding:10px 12px; font:inherit; font-size:15px; border:1px solid var(--line); border-radius:10px; outline:none; }
+  .hint { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.5); z-index:20; padding:20px; }
+  .overlay.show { display:flex; }
+  .overlay .box { background:#fff; border-radius:20px; padding:26px 30px; text-align:center; max-width:420px; width:100%; }
+  .overlay h3 { margin:0 0 8px; font-size:22px; }
+  .overlay p { margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.6; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <h1>🎲 Bingo 双人联机</h1>
+    <span id="roleBadge" class="badge"><span class="dot"></span><span id="roleText">未加入</span></span>
+    <span id="roomCode" class="badge" style="display:none;cursor:pointer" title="点击复制房间码">房间码 <b id="roomCodeText"></b></span>
+  </div>
+  <div class="settings">
+    <label>规格 <input id="size" type="number" min="3" max="7" value="4"> × <span id="sizeText">4</span></label>
+    <label>获胜线数 <input id="target" type="number" min="1" max="6" value="2"></label>
+    <button id="btn-config">应用设置</button>
+    <button id="btn-leave">退出房间</button>
+  </div>
+</header>
+
+<main>
+  <section class="me">
+    <h2>我的棋盘</h2>
+    <button id="btn-ready" class="primary ready-btn hidden">准备游戏</button>
+    <div class="board" id="board"></div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>当前回合</h3>
+      <div class="turn" id="turnText">—</div>
+      <div class="sub" id="turnSub"></div>
+    </div>
+    <div class="card">
+      <h3>准备状态</h3>
+      <div class="stat"><span>我</span><b id="myReadyText">—</b></div>
+      <div class="stat"><span>对手</span><b id="oppReadyText">—</b></div>
+    </div>
+    <div class="card">
+      <h3>比分</h3>
+      <div class="stat"><span>玩家 A</span><b id="scoreA">0</b></div>
+      <div class="stat"><span>玩家 B</span><b id="scoreB">0</b></div>
+    </div>
+    <div class="card">
+      <h3>已叫数字</h3>
+      <div class="chips" id="called"></div>
+    </div>
+    <div class="card">
+      <h3>我的进度</h3>
+      <div class="stat"><span>已连成</span><b id="doneLines">0</b></div>
+      <div class="stat"><span>目标</span><b id="targetText">2</b></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="status" id="status">准备中…</div>
+  <div class="input-row">
+    <input id="num" inputmode="numeric" autocomplete="off" placeholder="输入数字后回车叫号" disabled />
+    <button class="primary" id="btn-call" disabled>叫号</button>
+  </div>
+  <div class="hint">你叫的数字会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每个人只能看到自己的棋盘。</div>
+</footer>
+
+<div class="overlay show" id="startOverlay">
+  <div class="box">
+    <h3>Bingo 双人对战</h3>
+    <p>创建房间后把「房间码」发给朋友；他在这页输入房间码就能加入。不需要服务器，也不需要同一台设备。</p>
+    <button class="primary" id="btn-create">创建房间</button>
+    <div style="margin-top:16px;font-size:13px;color:#6b7280">或者，输入朋友给你的房间码</div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input id="codeInput" placeholder="例如 k3f9a2xz" autocomplete="off"
+             style="flex:1;padding:9px 10px;border:1px solid #d9dfef;border-radius:9px;font:inherit;outline:none" />
+      <button id="btn-join">加入</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overOverlay">
+  <div class="box">
+    <h3 id="ovTitle">—</h3>
+    <p id="ovText"></p>
+    <button class="primary" id="btn-again">再来一局</button>
+  </div>
+</div>
+
+<div class="overlay" id="exitOverlay">
+  <div class="box">
+    <h3>你已退出房间</h3>
+    <p id="exitText">位置已释放，其他人可以加入。</p>
+    <button class="primary" id="btn-reenter">重新进入</button>
+  </div>
+</div>
+
+<script>
+﻿/**
+ * Bingo 鍙屼汉瀵规垬 鈥斺€?绾墠绔牳蹇冮€昏緫锛堟棤鏈嶅姟鍣級
+ *
+ * 鍚屾鏂瑰紡锛歯tfy.sh 鍏叡娑堟伅棰戦亾锛堟棤闇€娉ㄥ唽锛夈€? * 姣忎釜鎴块棿 = 涓€涓?topic锛涙秷鎭噷鍙湁銆岃皝鍙簡鍝釜鏁板瓧銆嶏紝
+ * 鑷繁鐨勬鐩樻案杩滀笉绂诲紑娴忚鍣紝鎵€浠ュ鏂圭湅涓嶅埌浣犵殑甯冨眬銆? */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.BingoCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var NTFY = "https://ntfy.sh";
+  var STALE_MS = 25000;
+
+  // ---------- 闅忔満涓庢鐩?----------
+  function hashSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function makeRng(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function makeBoard(n, seed) {
+    var arr = [];
+    for (var i = 1; i <= n * n; i++) arr.push(i);
+    var rnd = makeRng(seed);
+    for (var j = arr.length - 1; j > 0; j--) {
+      var k = Math.floor(rnd() * (j + 1));
+      var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+    }
+    return arr;
+  }
+
+  // ---------- 杩炵嚎鍒ゅ畾 ----------
+  function lineIndexes(n) {
+    var out = [];
+    var r, c, line;
+    for (r = 0; r < n; r++) {
+      line = [];
+      for (c = 0; c < n; c++) line.push(r * n + c);
+      out.push(line);
+    }
+    for (c = 0; c < n; c++) {
+      line = [];
+      for (r = 0; r < n; r++) line.push(r * n + c);
+      out.push(line);
+    }
+    var d1 = [], d2 = [];
+    for (var i = 0; i < n; i++) {
+      d1.push(i * n + i);
+      d2.push(i * n + (n - 1 - i));
+    }
+    out.push(d1, d2);
+    return out;
+  }
+
+  function completed(board, markedSet, n) {
+    var lines = lineIndexes(n);
+    var count = 0, cells = [];
+    var seen = {};
+    for (var i = 0; i < lines.length; i++) {
+      var ok = true;
+      for (var j = 0; j < lines[i].length; j++) {
+        if (!markedSet[board[lines[i][j]]]) { ok = false; break; }
+      }
+      if (ok) {
+        count++;
+        for (var k = 0; k < lines[i].length; k++) {
+          var idx = lines[i][k];
+          if (!seen[idx]) { seen[idx] = true; cells.push(idx); }
+        }
+      }
+    }
+    return { count: count, cells: cells };
+  }
+
+  // ---------- 鎶婃秷鎭姌鍙犳垚鐘舵€?----------
+  function emptyState() {
+    return {
+      slots: { A: null, B: null },
+      ready: { A: false, B: false },
+      started: false,
+      round: null,
+      calls: [],
+      over: false,
+      winner: null,
+      scores: { A: 0, B: 0 },
+      n: 4,
+      target: 2,
+      lastSeen: { A: 0, B: 0 },
+      cfg: 0
+    };
+  }
+
+  function roleOf(st, pid) {
+    if (pid && st.slots.A === pid) return "A";
+    if (pid && st.slots.B === pid) return "B";
+    return null;
+  }
+
+  function resetRound(st, roundId) {
+    st.started = false;
+    st.ready = { A: false, B: false };
+    st.calls = [];
+    st.over = false;
+    st.winner = null;
+    st.round = roundId;
+  }
+
+  function other(role) { return role === "A" ? "B" : "A"; }
+
+  function fold(messages) {
+    var st = emptyState();
+    var sorted = messages.slice().sort(function (a, b) {
+      if (a.time !== b.time) return a.time - b.time;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    for (var i = 0; i < sorted.length; i++) {
+      var m = sorted[i];
+      var d = (m && m.data) || {};
+      var t = d.t;
+
+      if (t === "join") {
+        if (!d.pid) continue;
+        if (st.slots.A === d.pid || st.slots.B === d.pid) { continue; }
+        if (st.slots.A === null) st.slots.A = d.pid;
+        else if (st.slots.B === null) st.slots.B = d.pid;
+        else continue;
+        resetRound(st, m.id);
+      } else if (t === "leave") {
+        var rl = roleOf(st, d.pid);
+        if (!rl) continue;
+        st.slots[rl] = null;
+        st.lastSeen[rl] = 0;
+        resetRound(st, m.id);
+        if (!st.slots.A && !st.slots.B) st.scores = { A: 0, B: 0 };
+      } else if (t === "ready") {
+        var rr = roleOf(st, d.pid);
+        if (!rr || st.over) continue;
+        st.ready[rr] = true;
+        if (st.slots.A && st.slots.B && st.ready.A && st.ready.B) {
+          st.started = true;
+          st.calls = [];
+          st.over = false;
+          st.winner = null;
+          st.round = m.id;
+        }
+      } else if (t === "call") {
+        var rc = roleOf(st, d.pid);
+        if (!rc || !st.started || st.over) continue;
+        var turn = (st.calls.length % 2 === 0) ? "A" : "B";
+        if (rc !== turn) continue;
+        var num = Number(d.num);
+        if (!(num >= 1 && num <= st.n * st.n)) continue;
+        var dup = false;
+        for (var c = 0; c < st.calls.length; c++) if (st.calls[c].num === num) dup = true;
+        if (dup) continue;
+        st.calls.push({ num: num, by: rc });
+      } else if (t === "lose") {
+        var rlos = roleOf(st, d.pid);
+        if (!rlos || !st.started || st.over) continue;
+        st.over = true;
+        st.winner = other(rlos);
+        st.scores[st.winner] += 1;
+      } else if (t === "restart") {
+        if (!roleOf(st, d.pid)) continue;
+        resetRound(st, m.id);
+      } else if (t === "config") {        var rcfg = roleOf(st, d.pid);
+        if (!rcfg) continue;
+        var n = Number(d.n), target = Number(d.target);
+        if (!(n >= 3 && n <= 7) || !(target >= 1 && target <= 6)) continue;
+        if (n === st.n && target === st.target) continue;
+        st.n = n; st.target = target;
+        st.cfg++;
+        resetRound(st, m.id);
+      } else if (t === "ping") {
+        var rp = roleOf(st, d.pid);
+        if (rp) st.lastSeen[rp] = Math.max(st.lastSeen[rp], m.time);
+      }
+    }
+    return st;
+  }
+
+  function turnOf(st) {
+    if (!st.started || st.over) return null;
+    return (st.calls.length % 2 === 0) ? "A" : "B";
+  }
+
+  function online(st, role, now) {
+    if (!st.slots[role]) return false;
+    return now - (st.lastSeen[role] || 0) < STALE_MS;
+  }
+
+  // ---------- ntfy 浼犺緭 ----------
+  function parseNdjson(text) {
+    var out = [];
+    var lines = (text || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      try {
+        var obj = JSON.parse(line);
+        if (obj && obj.event === "message") {
+          var data = null;
+          try { data = JSON.parse(obj.message); } catch (e) { data = null; }
+          if (data && data.t) out.push({ id: obj.id, time: obj.time, data: data });
+        }
+      } catch (e) { /* 蹇界暐鍧忚 */ }
+    }
+    return out;
+  }
+
+  function fetchSince(topic, since) {
+    var url = NTFY + "/" + encodeURIComponent(topic) + "/json?poll=1&since=" + encodeURIComponent(since || "all");
+    return fetch(url, { cache: "no-store" }).then(function (r) { return r.text(); }).then(parseNdjson);
+  }
+
+  function publish(topic, data) {
+    return fetch(NTFY + "/" + encodeURIComponent(topic), {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      if (!r.ok) throw new Error("publish failed " + r.status);
+      return r.json();
+    });
+  }
+
+  function newTopic() {
+    var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    var s = "bingo-";
+    for (var i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  function newPid() {
+    return "p" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  return {
+    NTFY: NTFY,
+    STALE_MS: STALE_MS,
+    fold: fold,
+    turnOf: turnOf,
+    online: online,
+    roleOf: roleOf,
+    completed: completed,
+    makeBoard: makeBoard,
+    hashSeed: hashSeed,
+    fetchSince: fetchSince,
+    publish: publish,
+    parseNdjson: parseNdjson,
+    newTopic: newTopic,
+    newPid: newPid,
+    other: other
+  };
+});
+
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var C = window.BingoCore;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var topic = "";
+  var pid = "";
+  var messages = [];
+  var lastId = "all";
+  var state = null;
+  var myRole = null;
+  var board = null;
+  var boardRound = null;
+  var loseSent = null;
+  var stopped = false;
+  var pollTimer = null;
+  var pingTimer = null;
+
+  function readHash() {
+    var m = location.hash.match(/r=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : "";
+  }
+
+  function startRoom(t) {
+    topic = t;
+    location.hash = "r=" + t;
+    pid = sessionStorage.getItem("pid_" + t);
+    if (!pid) { pid = C.newPid(); sessionStorage.setItem("pid_" + t, pid); }
+    $("startOverlay").classList.remove("show");
+    $("roomCodeText").textContent = t.replace(/^bingo-/, "");
+    $("roomCode").style.display = "";
+    boot();
+  }
+
+  async function boot() {
+    stopped = false;
+    try { await C.publish(topic, { t: "join", pid: pid }); } catch (e) { setStatus("连接失败：" + e.message, "err"); }
+    poll();
+  }
+
+  async function poll() {
+    if (stopped) return;
+    try {
+      var batch = await C.fetchSince(topic, lastId);
+      if (batch.length) {
+        messages = messages.concat(batch);
+        lastId = batch[batch.length - 1].id;
+      }
+      state = C.fold(messages);
+      myRole = state ? C.roleOf(state, pid) : null;
+      ensureBoard();
+      render();
+      checkWin();
+    } catch (e) {
+      setStatus("网络异常，正在重试…", "err");
+    }
+    pollTimer = setTimeout(poll, 1800);
+  }
+
+  function ensureBoard() {
+    if (!state || !state.started || !state.round || !myRole) return;
+    if (boardRound === state.round && board) return;
+    var seed = C.hashSeed(state.round + ":" + myRole + ":" + state.n);
+    board = C.makeBoard(state.n, seed);
+    boardRound = state.round;
+  }
+
+  function markedSet() {
+    var s = {};
+    if (!state || !myRole) return s;
+    for (var i = 0; i < state.calls.length; i++) {
+      if (state.calls[i].by !== myRole) s[state.calls[i].num] = true;
+    }
+    return s;
+  }
+
+  function buildBoard(n) {
+    var el = $("board");
+    el.style.setProperty("--n", n);
+    el.innerHTML = "";
+    for (var i = 0; i < n * n; i++) {
+      var d = document.createElement("div");
+      d.className = "cell";
+      el.appendChild(d);
+    }
+  }
+
+  function setStatus(t, k) { var el = $("status"); el.textContent = t; el.className = "status" + (k ? " " + k : ""); }
+
+  function render() {
+    if (!state) return;
+    var slotA = state.slots.A, slotB = state.slots.B;
+    var bothIn = !!(slotA && slotB);
+
+    $("roleText").textContent = myRole ? "你是玩家 " + myRole : (bothIn ? "房间已满" : "等待加入…");
+    $("roleBadge").className = "badge" + (myRole ? " " + myRole.toLowerCase() : "");
+
+    $("sizeText").textContent = state.n;
+    $("targetText").textContent = state.target;
+    $("scoreA").textContent = state.scores.A;
+    $("scoreB").textContent = state.scores.B;
+
+    if (board && board.length === state.n * state.n) {
+      if ($("board").children.length !== board.length || Number($("board").style.getPropertyValue("--n")) !== state.n) buildBoard(state.n);
+      var mk = markedSet();
+      var done = C.completed(board, mk, state.n);
+      var cells = $("board").children;
+      var win = {};
+      (done.cells || []).forEach(function (i) { win[i] = true; });
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].textContent = board[i];
+        cells[i].classList.toggle("marked", !!mk[board[i]]);
+        cells[i].classList.toggle("win", !!win[i]);
+      }
+      $("doneLines").textContent = done.count;
+    } else if (!state.started) {
+      buildBoard(state.n);
+      var cs = $("board").children;
+      for (var k = 0; k < cs.length; k++) cs[k].textContent = "";
+    }
+
+    var turn = C.turnOf(state);
+    var myTurn = !!myRole && turn === myRole;
+    $("board").classList.toggle("myturn", myTurn);
+
+    if (state.over) {
+      $("turnText").textContent = "本局结束";
+      $("turnSub").textContent = "";
+    } else if (!bothIn) {
+      $("turnText").textContent = "等待对手加入";
+      $("turnSub").textContent = "把链接发给朋友";
+    } else if (!state.started) {
+      $("turnText").textContent = state.ready[myRole] ? "已准备" : "等待开始";
+      $("turnSub").textContent = state.ready[myRole] ? "等待对手点「准备游戏」" : "双方都点「准备游戏」后开始";
+    } else if (myTurn) {
+      $("turnText").textContent = "轮到你了";
+      $("turnSub").textContent = "输入一个还没被叫过的数字";
+    } else {
+      $("turnText").textContent = "轮到对方";
+      $("turnSub").textContent = "等待对方叫号";
+    }
+
+    var canReady = bothIn && !state.started && !state.over && myRole && !state.ready[myRole];
+    var rb = $("btn-ready");
+    rb.classList.toggle("hidden", !canReady);
+    rb.disabled = !canReady;
+
+    $("myReadyText").textContent = myRole && state.ready[myRole] ? "✓ 已准备" : "—";
+    $("oppReadyText").textContent = myRole && state.ready[C.other(myRole)] ? "✓ 已准备" : "—";
+
+    var called = $("called");
+    called.innerHTML = "";
+    var used = {};
+    state.calls.forEach(function (c) { used[c.num] = true; });
+    var last = state.calls.length ? state.calls[state.calls.length - 1].num : null;
+    for (var v = 1; v <= state.n * state.n; v++) {
+      var chip = document.createElement("span");
+      chip.className = "chip" + (used[v] ? " used" : "") + (v === last ? " last" : "");
+      chip.textContent = v;
+      called.appendChild(chip);
+    }
+
+    var canCall = !!myRole && state.started && !state.over && myTurn;
+    $("num").disabled = !canCall;
+    $("btn-call").disabled = !canCall;
+
+    if (!state.over) {
+      $("overOverlay").classList.remove("show");
+      if (!bothIn) setStatus("等待对手加入…把链接发给朋友");
+      else if (!state.started) setStatus(state.ready[myRole] ? "你已准备，等待对手…" : "双方都点「准备游戏」后开始。", "ok");
+      else if (myTurn) setStatus("轮到你了，输入数字叫号。", "ok");
+      else setStatus("等待对方叫号…");
+    } else {
+      var winFlag = state.winner === myRole;
+      $("ovTitle").textContent = winFlag ? "🎉 你赢了！" : "😵 你输了";
+      $("ovText").textContent = winFlag ? "对方棋盘已经连成 " + state.target + " 条线。" : "你的棋盘已经连成 " + state.target + " 条线。";
+      $("overOverlay").classList.add("show");
+    }
+  }
+
+  async function checkWin() {
+    if (!state || !state.started || state.over || !myRole || !board) return;
+    var done = C.completed(board, markedSet(), state.n);
+    if (done.count >= state.target && loseSent !== state.round) {
+      loseSent = state.round;
+      try { await C.publish(topic, { t: "lose", pid: pid }); } catch (e) {}
+    }
+  }
+
+  async function act(obj) {
+    try { await C.publish(topic, Object.assign({ pid: pid }, obj)); }
+    catch (e) { setStatus("发送失败：" + e.message, "err"); }
+  }
+
+  async function callNumber() {
+    var raw = $("num").value.trim();
+    if (!/^\d+$/.test(raw)) { setStatus("请输入整数。", "err"); return; }
+    var n = Number(raw);
+    if (n < 1 || n > state.n * state.n) { setStatus("数字超出范围。", "err"); return; }
+    $("num").value = "";
+    await act({ t: "call", num: n });
+    pollNow();
+  }
+
+  function pollNow() { clearTimeout(pollTimer); poll(); }
+
+  $("btn-create").addEventListener("click", function () { startRoom(C.newTopic()); });
+
+  $("btn-join").addEventListener("click", function () {
+    var code = ($("codeInput").value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (code.length < 4) { alert("房间码不对，至少 4 位。"); return; }
+    startRoom("bingo-" + code);
+  });
+
+  $("codeInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("btn-join").click(); }
+  });
+
+  $("roomCode").addEventListener("click", function () {
+    var code = $("roomCodeText").textContent;
+    if (!code) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(code);
+    setStatus("房间码 " + code + " 已复制，发给朋友即可。", "ok");
+  });
+  $("btn-ready").addEventListener("click", function () { act({ t: "ready" }); });
+  $("btn-call").addEventListener("click", callNumber);
+  $("num").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); callNumber(); } });
+  $("btn-config").addEventListener("click", function () {
+    var n = parseInt($("size").value, 10), t = parseInt($("target").value, 10);
+    act({ t: "config", n: n, target: t });
+  });
+  $("btn-again").addEventListener("click", function () { $("overOverlay").classList.remove("show"); act({ t: "restart" }); });
+  $("btn-leave").addEventListener("click", async function () {
+    if (!confirm("确定退出？位置会释放给别人。")) return;
+    await act({ t: "leave" });
+    stopped = true;
+    clearTimeout(pollTimer);
+    clearInterval(pingTimer);
+    $("exitOverlay").classList.add("show");
+    setStatus("已退出房间。", "ok");
+  });
+  $("btn-reenter").addEventListener("click", function () {
+    $("exitOverlay").classList.remove("show");
+    stopped = false;
+    boot();
+  });
+
+  var t0 = readHash();
+  if (t0) { startRoom(t0); }
+  pingTimer = setInterval(function () { if (!stopped && myRole) act({ t: "ping" }); }, 10000);
+})();
+</script>
+</body>
+</html>
