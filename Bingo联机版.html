@@ -26,7 +26,7 @@
   .ready-btn { padding:9px 22px; font-size:14px; }
   .board { display:grid; grid-template-columns:repeat(var(--n,4),1fr); gap:6px; width:min(88vw,430px); padding:10px; background:var(--card); border:2px solid var(--line); border-radius:16px; }
   .board.myturn { border-color:var(--brand); }
-  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#f7f9ff; border:1px solid #e6ebff; font-size:clamp(13px,2.9vw,22px); font-weight:600; color:#334155; }
+  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; border-radius:10px; background:#f7f9ff; border:1px solid #e6ebff; font-size:clamp(11px,2.2vw,18px); font-weight:600; color:#334155; word-break:break-word; overflow:hidden; }
   .cell.marked { color:#fff; border-color:transparent; background:linear-gradient(150deg,#6366f1,#4f46e5); }
   .cell.win { outline:3px solid #f59e0b; outline-offset:-3px; }
   .side { width:min(88vw,300px); display:flex; flex-direction:column; gap:12px; }
@@ -35,10 +35,11 @@
   .turn { font-size:18px; font-weight:700; }
   .sub { font-size:12px; color:var(--muted); margin-top:4px; }
   .stat { display:flex; justify-content:space-between; font-size:13px; margin:3px 0; }
-  .chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; max-height:120px; overflow:auto; }
   .chip { font-size:11px; padding:2px 7px; border-radius:999px; background:#f3f4f6; color:var(--muted); }
-  .chip.used { background:#fff; border:1px solid var(--line); text-decoration:line-through; opacity:.5; }
-  .chip.last { background:var(--brand); color:#fff; border:none; text-decoration:none; opacity:1; }
+  .chip.last { background:var(--brand); color:#fff; }
+  textarea { width:100%; height:110px; resize:vertical; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:12px; outline:none; }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
   footer { position:sticky; bottom:0; border-top:1px solid var(--line); background:rgba(255,255,255,.96); padding:10px 16px 14px; }
   .status { text-align:center; font-size:13px; color:var(--muted); min-height:20px; margin-bottom:8px; }
   .status.err { color:#dc2626; } .status.ok { color:#059669; }
@@ -47,7 +48,7 @@
   .hint { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
   .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.5); z-index:20; padding:20px; }
   .overlay.show { display:flex; }
-  .overlay .box { background:#fff; border-radius:20px; padding:26px 30px; text-align:center; max-width:420px; width:100%; }
+  .overlay .box { background:#fff; border-radius:20px; padding:26px 30px; text-align:center; max-width:440px; width:100%; }
   .overlay h3 { margin:0 0 8px; font-size:22px; }
   .overlay p { margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.6; }
   .hidden { display:none !important; }
@@ -64,7 +65,6 @@
   <div class="settings">
     <label>规格 <input id="size" type="number" min="3" max="7" value="4"> × <span id="sizeText">4</span></label>
     <label>获胜线数 <input id="target" type="number" min="1" max="6" value="2"></label>
-    <button id="btn-config">应用设置</button>
     <button id="btn-leave">退出房间</button>
   </div>
 </header>
@@ -93,7 +93,7 @@
       <div class="stat"><span>玩家 B</span><b id="scoreB">0</b></div>
     </div>
     <div class="card">
-      <h3>已叫数字</h3>
+      <h3>已叫内容</h3>
       <div class="chips" id="called"></div>
     </div>
     <div class="card">
@@ -101,16 +101,24 @@
       <div class="stat"><span>已连成</span><b id="doneLines">0</b></div>
       <div class="stat"><span>目标</span><b id="targetText">2</b></div>
     </div>
+    <div class="card">
+      <h3>棋盘内容</h3>
+      <textarea id="items" placeholder="每行一个内容（必须是 N×N 个，不能重复）；留空则用 1~N²"></textarea>
+      <div class="row">
+        <button id="btn-config">应用设置</button>
+        <button id="btn-shuffle">随机排布</button>
+      </div>
+    </div>
   </aside>
 </main>
 
 <footer>
   <div class="status" id="status">准备中…</div>
   <div class="input-row">
-    <input id="num" inputmode="numeric" autocomplete="off" placeholder="输入数字后回车叫号" disabled />
+    <input id="num" autocomplete="off" placeholder="输入要叫的内容，回车" disabled />
     <button class="primary" id="btn-call" disabled>叫号</button>
   </div>
-  <div class="hint">你叫的数字会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每个人只能看到自己的棋盘。</div>
+  <div class="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每个人只能看到自己的棋盘。</div>
 </footer>
 
 <div class="overlay show" id="startOverlay">
@@ -138,17 +146,19 @@
 <div class="overlay" id="exitOverlay">
   <div class="box">
     <h3>你已退出房间</h3>
-    <p id="exitText">位置已释放，其他人可以加入。</p>
+    <p>位置已释放，其他人可以加入。</p>
     <button class="primary" id="btn-reenter">重新进入</button>
   </div>
 </div>
 
 <script>
-﻿/**
- * Bingo 鍙屼汉瀵规垬 鈥斺€?绾墠绔牳蹇冮€昏緫锛堟棤鏈嶅姟鍣級
+/**
+ * Bingo 双人对战 —— 纯前端核心逻辑（无服务器）
  *
- * 鍚屾鏂瑰紡锛歯tfy.sh 鍏叡娑堟伅棰戦亾锛堟棤闇€娉ㄥ唽锛夈€? * 姣忎釜鎴块棿 = 涓€涓?topic锛涙秷鎭噷鍙湁銆岃皝鍙簡鍝釜鏁板瓧銆嶏紝
- * 鑷繁鐨勬鐩樻案杩滀笉绂诲紑娴忚鍣紝鎵€浠ュ鏂圭湅涓嶅埌浣犵殑甯冨眬銆? */
+ * 同步方式：ntfy.sh 公共消息频道（无需注册）。
+ * 每个房间 = 一个 topic；消息里只有「谁叫了哪个内容」，
+ * 自己的棋盘排列永远不离开浏览器，所以对方看不到你的布局。
+ */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.BingoCore = factory();
@@ -158,7 +168,6 @@
   var NTFY = "https://ntfy.sh";
   var STALE_MS = 25000;
 
-  // ---------- 闅忔満涓庢鐩?----------
   function hashSeed(str) {
     var h = 2166136261;
     for (var i = 0; i < str.length; i++) {
@@ -176,18 +185,22 @@
     };
   }
 
-  function makeBoard(n, seed) {
-    var arr = [];
-    for (var i = 1; i <= n * n; i++) arr.push(i);
+  function defaultItems(n) {
+    var a = [];
+    for (var i = 1; i <= n * n; i++) a.push(String(i));
+    return a;
+  }
+
+  function shuffle(items, seed) {
+    var arr = items.slice();
     var rnd = makeRng(seed);
-    for (var j = arr.length - 1; j > 0; j--) {
-      var k = Math.floor(rnd() * (j + 1));
-      var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
     }
     return arr;
   }
 
-  // ---------- 杩炵嚎鍒ゅ畾 ----------
   function lineIndexes(n) {
     var out = [];
     var r, c, line;
@@ -210,14 +223,15 @@
     return out;
   }
 
-  function completed(board, markedSet, n) {
+  // marked 是以"内容"为 key 的对象
+  function completed(board, marked, n) {
     var lines = lineIndexes(n);
     var count = 0, cells = [];
     var seen = {};
     for (var i = 0; i < lines.length; i++) {
       var ok = true;
       for (var j = 0; j < lines[i].length; j++) {
-        if (!markedSet[board[lines[i][j]]]) { ok = false; break; }
+        if (!marked[board[lines[i][j]]]) { ok = false; break; }
       }
       if (ok) {
         count++;
@@ -230,7 +244,6 @@
     return { count: count, cells: cells };
   }
 
-  // ---------- 鎶婃秷鎭姌鍙犳垚鐘舵€?----------
   function emptyState() {
     return {
       slots: { A: null, B: null },
@@ -243,8 +256,8 @@
       scores: { A: 0, B: 0 },
       n: 4,
       target: 2,
-      lastSeen: { A: 0, B: 0 },
-      cfg: 0
+      items: defaultItems(4),
+      lastSeen: { A: 0, B: 0 }
     };
   }
 
@@ -265,6 +278,23 @@
 
   function other(role) { return role === "A" ? "B" : "A"; }
 
+  function normItems(list, n) {
+    if (!Array.isArray(list)) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = String(list[i]).trim();
+      if (!s) continue;
+      out.push(s);
+    }
+    var uniq = [];
+    var seen = {};
+    for (var j = 0; j < out.length; j++) {
+      if (!seen[out[j]]) { seen[out[j]] = true; uniq.push(out[j]); }
+    }
+    if (uniq.length !== n * n) return null;
+    return uniq;
+  }
+
   function fold(messages) {
     var st = emptyState();
     var sorted = messages.slice().sort(function (a, b) {
@@ -279,7 +309,7 @@
 
       if (t === "join") {
         if (!d.pid) continue;
-        if (st.slots.A === d.pid || st.slots.B === d.pid) { continue; }
+        if (st.slots.A === d.pid || st.slots.B === d.pid) continue;
         if (st.slots.A === null) st.slots.A = d.pid;
         else if (st.slots.B === null) st.slots.B = d.pid;
         else continue;
@@ -307,12 +337,12 @@
         if (!rc || !st.started || st.over) continue;
         var turn = (st.calls.length % 2 === 0) ? "A" : "B";
         if (rc !== turn) continue;
-        var num = Number(d.num);
-        if (!(num >= 1 && num <= st.n * st.n)) continue;
+        var item = String(d.item == null ? "" : d.item);
+        if (!item || st.items.indexOf(item) < 0) continue;
         var dup = false;
-        for (var c = 0; c < st.calls.length; c++) if (st.calls[c].num === num) dup = true;
+        for (var c = 0; c < st.calls.length; c++) if (st.calls[c].item === item) dup = true;
         if (dup) continue;
-        st.calls.push({ num: num, by: rc });
+        st.calls.push({ item: item, by: rc });
       } else if (t === "lose") {
         var rlos = roleOf(st, d.pid);
         if (!rlos || !st.started || st.over) continue;
@@ -322,13 +352,16 @@
       } else if (t === "restart") {
         if (!roleOf(st, d.pid)) continue;
         resetRound(st, m.id);
-      } else if (t === "config") {        var rcfg = roleOf(st, d.pid);
+      } else if (t === "config") {
+        var rcfg = roleOf(st, d.pid);
         if (!rcfg) continue;
         var n = Number(d.n), target = Number(d.target);
         if (!(n >= 3 && n <= 7) || !(target >= 1 && target <= 6)) continue;
-        if (n === st.n && target === st.target) continue;
-        st.n = n; st.target = target;
-        st.cfg++;
+        var items = normItems(d.items, n);
+        if (n === st.n && target === st.target && !items) continue;
+        st.n = n;
+        st.target = target;
+        st.items = items || defaultItems(n);
         resetRound(st, m.id);
       } else if (t === "ping") {
         var rp = roleOf(st, d.pid);
@@ -348,7 +381,6 @@
     return now - (st.lastSeen[role] || 0) < STALE_MS;
   }
 
-  // ---------- ntfy 浼犺緭 ----------
   function parseNdjson(text) {
     var out = [];
     var lines = (text || "").split("\n");
@@ -362,7 +394,7 @@
           try { data = JSON.parse(obj.message); } catch (e) { data = null; }
           if (data && data.t) out.push({ id: obj.id, time: obj.time, data: data });
         }
-      } catch (e) { /* 蹇界暐鍧忚 */ }
+      } catch (e) { /* ignore */ }
     }
     return out;
   }
@@ -402,7 +434,8 @@
     online: online,
     roleOf: roleOf,
     completed: completed,
-    makeBoard: makeBoard,
+    shuffle: shuffle,
+    defaultItems: defaultItems,
     hashSeed: hashSeed,
     fetchSince: fetchSince,
     publish: publish,
@@ -412,7 +445,6 @@
     other: other
   };
 });
-
 
 </script>
 <script>
@@ -429,10 +461,12 @@
   var myRole = null;
   var board = null;
   var boardRound = null;
+  var arrangement = null;
   var loseSent = null;
   var stopped = false;
   var pollTimer = null;
   var pingTimer = null;
+  var lastItemsKey = "";
 
   function readHash() {
     var m = location.hash.match(/r=([A-Za-z0-9_-]+)/);
@@ -466,6 +500,7 @@
       }
       state = C.fold(messages);
       myRole = state ? C.roleOf(state, pid) : null;
+      syncItemsBox();
       ensureBoard();
       render();
       checkWin();
@@ -475,19 +510,37 @@
     pollTimer = setTimeout(poll, 1800);
   }
 
+  function syncItemsBox() {
+    if (!state) return;
+    var key = state.n + "|" + state.items.join("\u0001");
+    if (key === lastItemsKey) return;
+    lastItemsKey = key;
+    if (document.activeElement !== $("items")) $("items").value = state.items.join("\n");
+  }
+
   function ensureBoard() {
-    if (!state || !state.started || !state.round || !myRole) return;
-    if (boardRound === state.round && board) return;
-    var seed = C.hashSeed(state.round + ":" + myRole + ":" + state.n);
-    board = C.makeBoard(state.n, seed);
-    boardRound = state.round;
+    if (!state) return;
+    if (state.started && state.round) {
+      if (boardRound !== state.round) {
+        var seed = C.hashSeed(state.round + ":" + (myRole || "X") + ":" + state.n);
+        board = (arrangement && arrangement.length === state.items.length)
+          ? arrangement.slice()
+          : C.shuffle(state.items, seed);
+        boardRound = state.round;
+        arrangement = null;
+      }
+    } else if (!board || board.length !== state.items.length) {
+      var pseed = C.hashSeed("preview:" + (myRole || "X") + ":" + state.n);
+      board = arrangement ? arrangement.slice() : C.shuffle(state.items, pseed);
+      boardRound = null;
+    }
   }
 
   function markedSet() {
     var s = {};
     if (!state || !myRole) return s;
     for (var i = 0; i < state.calls.length; i++) {
-      if (state.calls[i].by !== myRole) s[state.calls[i].num] = true;
+      if (state.calls[i].by !== myRole) s[state.calls[i].item] = true;
     }
     return s;
   }
@@ -507,13 +560,14 @@
 
   function render() {
     if (!state) return;
-    var slotA = state.slots.A, slotB = state.slots.B;
-    var bothIn = !!(slotA && slotB);
+    var bothIn = !!(state.slots.A && state.slots.B);
 
     $("roleText").textContent = myRole ? "你是玩家 " + myRole : (bothIn ? "房间已满" : "等待加入…");
     $("roleBadge").className = "badge" + (myRole ? " " + myRole.toLowerCase() : "");
 
+    $("size").value = state.n;
     $("sizeText").textContent = state.n;
+    $("target").value = state.target;
     $("targetText").textContent = state.target;
     $("scoreA").textContent = state.scores.A;
     $("scoreB").textContent = state.scores.B;
@@ -546,13 +600,13 @@
       $("turnSub").textContent = "";
     } else if (!bothIn) {
       $("turnText").textContent = "等待对手加入";
-      $("turnSub").textContent = "把链接发给朋友";
+      $("turnSub").textContent = "把房间码发给朋友";
     } else if (!state.started) {
       $("turnText").textContent = state.ready[myRole] ? "已准备" : "等待开始";
       $("turnSub").textContent = state.ready[myRole] ? "等待对手点「准备游戏」" : "双方都点「准备游戏」后开始";
     } else if (myTurn) {
       $("turnText").textContent = "轮到你了";
-      $("turnSub").textContent = "输入一个还没被叫过的数字";
+      $("turnSub").textContent = "输入要叫的内容";
     } else {
       $("turnText").textContent = "轮到对方";
       $("turnSub").textContent = "等待对方叫号";
@@ -568,15 +622,13 @@
 
     var called = $("called");
     called.innerHTML = "";
-    var used = {};
-    state.calls.forEach(function (c) { used[c.num] = true; });
-    var last = state.calls.length ? state.calls[state.calls.length - 1].num : null;
-    for (var v = 1; v <= state.n * state.n; v++) {
+    var last = state.calls.length ? state.calls[state.calls.length - 1].item : null;
+    state.calls.forEach(function (c, idx) {
       var chip = document.createElement("span");
-      chip.className = "chip" + (used[v] ? " used" : "") + (v === last ? " last" : "");
-      chip.textContent = v;
+      chip.className = "chip" + (c.item === last ? " last" : "");
+      chip.textContent = c.item;
       called.appendChild(chip);
-    }
+    });
 
     var canCall = !!myRole && state.started && !state.over && myTurn;
     $("num").disabled = !canCall;
@@ -584,9 +636,9 @@
 
     if (!state.over) {
       $("overOverlay").classList.remove("show");
-      if (!bothIn) setStatus("等待对手加入…把链接发给朋友");
-      else if (!state.started) setStatus(state.ready[myRole] ? "你已准备，等待对手…" : "双方都点「准备游戏」后开始。", "ok");
-      else if (myTurn) setStatus("轮到你了，输入数字叫号。", "ok");
+      if (!bothIn) setStatus("等待对手加入…把房间码发给朋友");
+      else if (!state.started) setStatus(state.ready[myRole] ? "你已准备，等待对手…" : "双方都点「准备游戏」后开始。");
+      else if (myTurn) setStatus("轮到你了，输入内容叫号。", "ok");
       else setStatus("等待对方叫号…");
     } else {
       var winFlag = state.winner === myRole;
@@ -610,13 +662,12 @@
     catch (e) { setStatus("发送失败：" + e.message, "err"); }
   }
 
-  async function callNumber() {
-    var raw = $("num").value.trim();
-    if (!/^\d+$/.test(raw)) { setStatus("请输入整数。", "err"); return; }
-    var n = Number(raw);
-    if (n < 1 || n > state.n * state.n) { setStatus("数字超出范围。", "err"); return; }
+  async function callItem() {
+    var val = $("num").value.trim();
+    if (!val) { setStatus("请输入内容。", "err"); return; }
+    if (state.items.indexOf(val) < 0) { setStatus("「" + val + "」不在棋盘内容里。", "err"); return; }
     $("num").value = "";
-    await act({ t: "call", num: n });
+    await act({ t: "call", item: val });
     pollNow();
   }
 
@@ -638,16 +689,44 @@
     var code = $("roomCodeText").textContent;
     if (!code) return;
     if (navigator.clipboard) navigator.clipboard.writeText(code);
-    setStatus("房间码 " + code + " 已复制，发给朋友即可。", "ok");
+    setStatus("房间码 " + code + " 已复制。", "ok");
   });
+
   $("btn-ready").addEventListener("click", function () { act({ t: "ready" }); });
-  $("btn-call").addEventListener("click", callNumber);
-  $("num").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); callNumber(); } });
+  $("btn-call").addEventListener("click", callItem);
+  $("num").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); callItem(); } });
+
   $("btn-config").addEventListener("click", function () {
-    var n = parseInt($("size").value, 10), t = parseInt($("target").value, 10);
-    act({ t: "config", n: n, target: t });
+    var n = parseInt($("size").value, 10);
+    var target = parseInt($("target").value, 10);
+    if (!(n >= 3 && n <= 7)) { setStatus("规格 3~7。", "err"); return; }
+    var raw = $("items").value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    var items = null;
+    if (raw.length) {
+      items = [];
+      var seen = {};
+      for (var i = 0; i < raw.length; i++) {
+        if (seen[raw[i]]) { setStatus("内容有重复：" + raw[i], "err"); return; }
+        seen[raw[i]] = true;
+        items.push(raw[i]);
+      }
+      if (items.length !== n * n) { setStatus("内容数量必须是 " + (n * n) + " 个，现在是 " + items.length + " 个。", "err"); return; }
+    }
+    act({ t: "config", n: n, target: target, items: items });
+    setTimeout(pollNow, 300);
   });
+
+  $("btn-shuffle").addEventListener("click", function () {
+    if (!state) return;
+    arrangement = C.shuffle(state.items, Date.now());
+    board = arrangement.slice();
+    boardRound = state.round;
+    render();
+    setStatus("已重新随机排布，可以再点几次。", "ok");
+  });
+
   $("btn-again").addEventListener("click", function () { $("overOverlay").classList.remove("show"); act({ t: "restart" }); });
+
   $("btn-leave").addEventListener("click", async function () {
     if (!confirm("确定退出？位置会释放给别人。")) return;
     await act({ t: "leave" });
@@ -657,6 +736,7 @@
     $("exitOverlay").classList.add("show");
     setStatus("已退出房间。", "ok");
   });
+
   $("btn-reenter").addEventListener("click", function () {
     $("exitOverlay").classList.remove("show");
     stopped = false;
@@ -664,7 +744,7 @@
   });
 
   var t0 = readHash();
-  if (t0) { startRoom(t0); }
+  if (t0) startRoom(t0);
   pingTimer = setInterval(function () { if (!stopped && myRole) act({ t: "ping" }); }, 10000);
 })();
 </script>
