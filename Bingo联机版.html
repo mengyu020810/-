@@ -159,7 +159,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var NTFY = "https://ntfy.envs.net";
+  var NTFY = "https://ntfy.mzte.de";
   var STALE_MS = 25000;
 
   function hashSeed(str) {
@@ -479,26 +479,36 @@
   async function boot() {
     stopped = false;
     try { await C.publish(topic, { t: "join", pid: pid }); } catch (e) { setStatus("连接失败：" + e.message, "err"); }
-    poll();
+    startStream();
   }
 
-  async function poll() {
-    if (stopped) return;
-    try {
-      var batch = await C.fetchSince(topic, lastId);
-      if (batch.length) {
-        messages = messages.concat(batch);
-        lastId = batch[batch.length - 1].id;
-      }
-      state = C.fold(messages);
-      myRole = state ? C.roleOf(state, pid) : null;
-      ensureBoard();
-      render();
-      checkWin();
-    } catch (e) {
-      setStatus("网络异常，正在重试…", "err");
-    }
-    pollTimer = setTimeout(poll, 1800);
+  var es = null;
+  var seen = {};
+
+  function handleMsg(obj) {
+    if (!obj || obj.event !== "message" || seen[obj.id]) return;
+    seen[obj.id] = true;
+    var data = null;
+    try { data = JSON.parse(obj.message); } catch (e) { return; }
+    if (!data || !data.t) return;
+    messages.push({ id: obj.id, time: obj.time, data: data });
+    state = C.fold(messages);
+    myRole = state ? C.roleOf(state, pid) : null;
+    ensureBoard();
+    render();
+    checkWin();
+  }
+
+  function startStream() {
+    if (!window.EventSource) { setStatus("浏览器版本太旧，请用 Chrome / Edge 打开。", "err"); return; }
+    var url = C.NTFY + "/" + encodeURIComponent(topic) + "/sse?since=all";
+    es = new EventSource(url);
+    es.onmessage = function (e) {
+      var obj = null;
+      try { obj = JSON.parse(e.data); } catch (err) { return; }
+      handleMsg(obj);
+    };
+    es.onerror = function () { setStatus("连接中断，正在自动重连…", "err"); };
   }
 
   function ensureBoard() {
@@ -632,8 +642,14 @@
   }
 
   async function act(obj) {
-    try { await C.publish(topic, Object.assign({ pid: pid }, obj)); }
-    catch (e) { setStatus("发送失败：" + e.message, "err"); }
+    var data = Object.assign({ pid: pid }, obj);
+    for (var i = 0; i < 3; i++) {
+      try { await C.publish(topic, data); return; }
+      catch (e) {
+        if (i === 2) setStatus("发送失败：" + e.message + "（已重试 3 次）", "err");
+        else await new Promise(function (r) { setTimeout(r, 700); });
+      }
+    }
   }
 
   async function callItem() {
@@ -641,10 +657,8 @@
     if (!val) { setStatus("请输入内容。", "err"); return; }
     $("num").value = "";
     await act({ t: "call", item: val });
-    pollNow();
   }
 
-  function pollNow() { clearTimeout(pollTimer); poll(); }
 
   $("board").addEventListener("click", function (e) {
     var cell = e.target.closest(".cell");
@@ -694,7 +708,6 @@
     if (!(n >= 3 && n <= 7)) { setStatus("规格只能是 3~7。", "err"); return; }
     if (!(target >= 1 && target <= 6)) { setStatus("获胜线数只能是 1~6。", "err"); return; }
     act({ t: "config", n: n, target: target });
-    setTimeout(pollNow, 300);
   });
 
   $("btn-shuffle").addEventListener("click", function () {
@@ -726,7 +739,14 @@
 
   var t0 = readHash();
   if (t0) startRoom(t0);
-  pingTimer = setInterval(function () { if (!stopped && myRole) act({ t: "ping" }); }, 10000);
+
+  window.addEventListener("pagehide", function () {
+    if (stopped || !myRole) return;
+    try {
+      navigator.sendBeacon(C.NTFY + "/" + encodeURIComponent(topic),
+        new Blob([JSON.stringify({ t: "leave", pid: pid })], { type: "text/plain" }));
+    } catch (e) { /* ignore */ }
+  });
 })();
 </script>
 </body>
