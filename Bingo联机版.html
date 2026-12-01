@@ -350,7 +350,7 @@
     <input id="num" autocomplete="off" placeholder="输入要叫的内容，回车" disabled />
     <button class="primary" id="btn-call" disabled>叫号</button>
   </div>
-  <div class="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每局结束自动重新打乱棋盘，双方重新准备即可开下一局。</div>
+  <div class="hint" id="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。</div>
 </footer>
 
 <div class="overlay show" id="startOverlay">
@@ -822,6 +822,7 @@ safe-buffer/index.js:
     myRole = state ? C.roleOf(state, pid) : null;
     ensureBoard();
     render();
+    updateHint();
     checkWin();
     // 有人新进来同步 → 把自己的历史消息重放给他
     if (d.t === "sync" && d.from && d.from !== pid && !replayedFor[d.from]) {
@@ -880,7 +881,17 @@ safe-buffer/index.js:
     }
   }
 
-  function setStatus(t, k) { var el = $("status"); el.textContent = t; el.className = "status" + (k ? " " + k : ""); }
+  function setStatus(t, k) { var el = $("status"); el.textContent = t; el.className = "status" + (k ? " " + k : ""); updateHint(); }
+
+  function updateHint() {
+    var el = $("hint");
+    if (!el) return;
+    el.textContent =
+      "连接：" + (connected ? "已连接" : "未连接") +
+      " ｜ 房间：" + (topic || "未创建") +
+      " ｜ 我的身份：" + (myRole || "未加入") +
+      " ｜ 消息：" + messages.length;
+  }
 
   function render() {
     if (!state) return;
@@ -889,9 +900,9 @@ safe-buffer/index.js:
     $("roleText").textContent = myRole ? "你是玩家 " + myRole : (bothIn ? "房间已满" : "等待加入…");
     $("roleBadge").className = "badge" + (myRole ? " " + myRole.toLowerCase() : "");
 
-    $("size").value = state.n;
+    if (document.activeElement !== $("size")) $("size").value = state.n;
     $("sizeText").textContent = state.n;
-    $("target").value = state.target;
+    if (document.activeElement !== $("target")) $("target").value = state.target;
     $("targetText").textContent = state.target;
     $("scoreA").textContent = state.scores.A;
     $("scoreB").textContent = state.scores.B;
