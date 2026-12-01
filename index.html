@@ -3,100 +3,285 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Bingo 双人联机对战</title>
+<title>Bingo 双人对战 · 联机版</title>
 <style>
-  :root {
-    --bg: #eef2f9; --card: #fff; --ink: #1f2937; --muted: #6b7280;
-    --line: #d9dfef; --a: #ef4444; --b: #3b82f6; --brand: #4f46e5;
-  }
+  :root { --bg:#eef2f9; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#d9dfef; --a:#ef4444; --b:#3b82f6; --brand:#4f46e5; }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-    color: var(--ink);
-    background: radial-gradient(1000px 500px at 15% -10%, #dfe6ff, transparent 60%), var(--bg);
+  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:var(--ink); background:radial-gradient(1000px 500px at 15% -10%, #dfe6ff, transparent 60%), var(--bg); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:12px 18px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.85); }
+  h1 { margin:0; font-size:17px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; background:#eef2ff; color:var(--brand); }
+  .badge .dot { width:9px; height:9px; border-radius:50%; background:var(--brand); }
+  .badge.a { background:#fee2e2; color:#b91c1c; } .badge.a .dot { background:var(--a); }
+  .badge.b { background:#dbeafe; color:#1d4ed8; } .badge.b .dot { background:var(--b); }
+  .settings { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 10px; }
+  input[type="number"] { width:56px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  button { font:inherit; font-size:13px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; padding:6px 12px; }
+  button:hover:not(:disabled) { border-color:var(--brand); color:var(--brand); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:linear-gradient(135deg,var(--brand),#7c3aed); color:#fff; border:none; }
+  main { flex:1; display:flex; flex-wrap:wrap; gap:22px; justify-content:center; padding:18px; }
+  .me { display:flex; flex-direction:column; gap:10px; align-items:center; }
+  .me h2 { margin:0; font-size:15px; }
+  .ready-btn { padding:9px 22px; font-size:14px; }
+  .board { display:grid; grid-template-columns:repeat(var(--n,4),1fr); gap:6px; width:min(88vw,430px); padding:10px; background:var(--card); border:2px solid var(--line); border-radius:16px; }
+  .board.myturn { border-color:var(--brand); }
+  .cell { aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; border-radius:10px; background:#f7f9ff; border:1px solid #e6ebff; font-size:clamp(11px,2.2vw,18px); font-weight:600; color:#334155; word-break:break-word; overflow:hidden; }
+  .cell.marked { color:#fff; border-color:transparent; background:linear-gradient(150deg,#6366f1,#4f46e5); }
+  .cell.win { outline:3px solid #f59e0b; outline-offset:-3px; }
+  .side { width:min(88vw,300px); display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:0 4px 14px rgba(30,41,90,.04); }
+  .card h3 { margin:0 0 8px; font-size:12px; color:var(--muted); letter-spacing:.3px; display:flex; align-items:center; gap:6px; }
+  .chips .chip.a { background:#fee2e2; color:#b91c1c; }
+  .chips .chip.b { background:#dbeafe; color:#1d4ed8; }
+  .chips .chip.me { background:linear-gradient(135deg,var(--brand),#7c3aed); color:#fff; }
+  .chips .empty { font-size:12px; color:#9ca3af; }
+  .count { font-size:11px; color:var(--muted); font-weight:400; }
+  .turn { font-size:18px; font-weight:700; }
+  .sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .stat { display:flex; justify-content:space-between; font-size:13px; margin:3px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; max-height:120px; overflow:auto; }
+  .chip { font-size:11px; padding:2px 7px; border-radius:999px; background:#f3f4f6; color:var(--muted); }
+  .chip.last { background:var(--brand); color:#fff; }
+  textarea { width:100%; height:110px; resize:vertical; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:12px; outline:none; }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  footer { position:sticky; bottom:0; border-top:1px solid var(--line); background:rgba(255,255,255,.96); padding:10px 16px 14px; }
+  .status { text-align:center; font-size:13px; color:var(--muted); min-height:20px; margin-bottom:8px; }
+  .status.err { color:#dc2626; } .status.ok { color:#059669; }
+  .input-row { display:flex; gap:8px; max-width:620px; margin:0 auto; }
+  #num { flex:1; padding:10px 12px; font:inherit; font-size:15px; border:1px solid var(--line); border-radius:10px; outline:none; }
+  .hint { text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.5); z-index:20; padding:20px; }
+  .overlay.show { display:flex; }
+  .overlay .box { background:#fff; border-radius:20px; padding:26px 30px; text-align:center; max-width:440px; width:100%; }
+  .overlay h3 { margin:0 0 8px; font-size:22px; }
+  .overlay p { margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.6; }
+  .hidden { display:none !important; }
+</style>
+<style>
+  /* ===================== 红色主题皮肤 ===================== */
+  :root{
+    --bg:#fdf3f3; --card:#ffffff; --ink:#2b1215; --muted:#8a6a6e;
+    --line:#f4d7d9; --brand:#dc2626; --brand-2:#991b1b;
+    --a:#dc2626; --b:#78716c;
   }
-  header {
-    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-    padding: 12px 18px; border-bottom: 1px solid var(--line);
-    background: rgba(255,255,255,.85); backdrop-filter: blur(6px);
+  body{
+    color:var(--ink);
+    background:
+      radial-gradient(900px 420px at 50% -12%, #ffe3e3 0%, transparent 62%),
+      radial-gradient(700px 380px at 100% 0%, #fff1e6 0%, transparent 55%),
+      var(--bg);
   }
-  h1 { margin: 0; font-size: 17px; }
-  .badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
-    background: #eef2ff; color: var(--brand);
+  body::before{
+    content:""; position:fixed; top:0; left:0; right:0; height:3px; z-index:50;
+    background:linear-gradient(90deg,#ef4444,#b91c1c 45%,#f59e0b);
   }
-  .badge .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); }
-  .badge.a { background: #fee2e2; color: #b91c1c; }
-  .badge.a .dot { background: var(--a); }
-  .badge.b { background: #dbeafe; color: #1d4ed8; }
-  .badge.b .dot { background: var(--b); }
-  .settings { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
-  input[type="number"] { width: 58px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-  button {
-    font: inherit; font-size: 13px; cursor: pointer;
-    border: 1px solid var(--line); background: #fff; color: var(--ink);
-    border-radius: 8px; padding: 6px 12px; transition: .15s;
+  header{
+    background:rgba(255,255,255,.86);
+    border-bottom:1px solid #f6dfe1;
+    box-shadow:0 6px 24px rgba(185,28,28,.06);
+    position:sticky; top:0; z-index:30;
+    backdrop-filter:blur(10px);
   }
-  button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.primary { background: linear-gradient(135deg, var(--brand), #7c3aed); color: #fff; border: none; }
-  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.06); }
+  h1{
+    background:linear-gradient(120deg,#991b1b,#dc2626 55%,#f97316);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-weight:800; letter-spacing:.4px;
+  }
+  .badge{ background:#fef2f2; color:#b91c1c; border:1px solid #fbd5d5; }
+  .badge .dot{ background:#dc2626; }
+  .badge.a{ background:#fee2e2; color:#991b1b; border-color:#fecaca; }
+  .badge.a .dot{ background:#dc2626; }
+  .badge.b{ background:#f5f5f4; color:#57534e; border-color:#e7e5e4; }
+  .badge.b .dot{ background:#78716c; }
+  #roomCode{ background:#fff7ed; color:#9a3412; border-color:#fed7aa; }
 
-  main { flex: 1; display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; padding: 18px; }
-  .me { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-  .me h2 { margin: 0; font-size: 15px; }
-  .ready-btn { padding: 9px 22px; font-size: 14px; }
-  .board {
-    display: grid; grid-template-columns: repeat(var(--n, 4), 1fr);
-    gap: 6px; width: min(88vw, 430px); padding: 10px;
-    background: var(--card); border: 2px solid var(--line); border-radius: 16px;
-    transition: border-color .2s;
+  .settings{
+    background:#fff; border:1px solid #f6d7d9; border-radius:999px;
+    padding:6px 8px 6px 14px; box-shadow:0 4px 14px rgba(185,28,28,.05);
   }
-  .board.myturn { border-color: var(--brand); box-shadow: 0 10px 30px rgba(79,70,229,.12); }
-  .cell {
-    aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
-    border-radius: 10px; background: #f7f9ff; border: 1px solid #e6ebff;
-    font-size: clamp(14px, 3vw, 22px); font-weight: 600; color: #334155;
-    user-select: none; transition: .18s;
+  .settings label{ color:#7f5b60; }
+  input[type="number"], #num{
+    border:1px solid #f3d2d5; background:#fffafa; border-radius:9px;
   }
-  .cell.marked { color: #fff; border-color: transparent; background: linear-gradient(150deg, #6366f1, #4f46e5); }
-  .cell.win { outline: 3px solid #f59e0b; outline-offset: -3px; animation: pulse .8s infinite alternate; }
-  @keyframes pulse { from { box-shadow: 0 0 0 rgba(245,158,11,0); } to { box-shadow: 0 0 18px rgba(245,158,11,.9); } }
+  input[type="number"]:focus, #num:focus{ border-color:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.14); }
 
-  .side { width: min(88vw, 300px); display: flex; flex-direction: column; gap: 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-  .card h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .turn { font-size: 18px; font-weight: 700; }
-  .turn.mine { color: var(--brand); }
-  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #f3f4f6; color: var(--muted); }
-  .chip.used { background: #fff; border: 1px solid var(--line); text-decoration: line-through; opacity: .5; }
-  .chip.last { background: var(--brand); color: #fff; border: none; text-decoration: none; opacity: 1; }
-  .stat { display: flex; justify-content: space-between; font-size: 13px; margin: 3px 0; }
-
-  footer {
-    position: sticky; bottom: 0; border-top: 1px solid var(--line);
-    background: rgba(255,255,255,.96); backdrop-filter: blur(8px); padding: 10px 16px 14px;
+  button{
+    border:1px solid #f1d3d6; background:#fff; color:#7f1d1d;
+    border-radius:999px; padding:7px 14px; font-weight:600;
+    transition:transform .12s ease, box-shadow .15s ease, background .15s ease, color .15s ease;
   }
-  .status { text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; margin-bottom: 8px; }
-  .status.err { color: #dc2626; }
-  .status.ok { color: #059669; }
-  .input-row { display: flex; gap: 8px; max-width: 620px; margin: 0 auto; }
-  #num { flex: 1; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; outline: none; }
-  #num:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
-  .hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
-
-  .overlay {
-    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(15,23,42,.5); z-index: 20; padding: 20px;
+  button:hover:not(:disabled){ border-color:#ef4444; color:#b91c1c; transform:translateY(-1px); box-shadow:0 6px 16px rgba(220,38,38,.12); }
+  button.primary{
+    background:linear-gradient(135deg,#ef4444,#b91c1c);
+    color:#fff; border:none; box-shadow:0 8px 20px rgba(220,38,38,.28);
   }
-  .overlay.show { display: flex; }
-  .overlay .box { background: #fff; border-radius: 20px; padding: 26px 30px; text-align: center; max-width: 380px; width: 100%; }
-  .overlay h3 { margin: 0 0 8px; font-size: 22px; }
-  .overlay p { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  button.primary:hover:not(:disabled){ color:#fff; box-shadow:0 10px 24px rgba(220,38,38,.36); }
+
+  .board{
+    background:linear-gradient(180deg,#fffdfd,#fff7f7);
+    border:2px solid #f7dcdc; border-radius:20px;
+    box-shadow:0 14px 34px rgba(185,28,28,.08);
+  }
+  .board.myturn{ border-color:#ef4444; box-shadow:0 14px 34px rgba(220,38,38,.18), 0 0 0 4px rgba(239,68,68,.08); }
+  .cell{
+    background:#fffafa; border:1px solid #f8e3e3; color:#7f1d1d;
+    border-radius:12px; transition:transform .12s ease, box-shadow .15s ease, background .15s ease, color .15s ease;
+  }
+  .cell:hover{ transform:translateY(-2px); box-shadow:0 8px 18px rgba(220,38,38,.10); }
+  .cell.marked{
+    background:linear-gradient(150deg,#ef4444,#b91c1c); color:#fff;
+    border-color:transparent; box-shadow:0 8px 18px rgba(220,38,38,.28);
+  }
+  .cell.win{ outline:3px solid #f59e0b; outline-offset:-3px; animation:pulseRed .8s infinite alternate; }
+  @keyframes pulseRed{ from{box-shadow:0 0 0 rgba(245,158,11,0);} to{box-shadow:0 0 20px rgba(245,158,11,.85);} }
+
+  .card{
+    background:linear-gradient(180deg,#fffdfd,#fffafa);
+    border:1px solid #f6dcdc; border-radius:16px;
+    box-shadow:0 8px 22px rgba(185,28,28,.06);
+  }
+  .card h3{ color:#a16207; letter-spacing:.2px; }
+  .turn{ color:#7f1d1d; }
+  .chip{ background:#fdf2f2; color:#9f1239; border:1px solid #fbe0e0; }
+  .chip.a{ background:#fee2e2; color:#991b1b; border-color:#fecaca; }
+  .chip.b{ background:#f5f5f4; color:#57534e; border-color:#e7e5e4; }
+  .chip.me{ background:linear-gradient(135deg,#f87171,#b91c1c); color:#fff; border-color:transparent; }
+  .chip.last{ background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; border-color:transparent; }
+
+  footer{
+    background:rgba(255,253,253,.96);
+    border-top:1px solid #f6dcdc;
+    box-shadow:0 -8px 24px rgba(185,28,28,.05);
+  }
+  .status.ok{ color:#b91c1c; }
+  .status.err{ color:#dc2626; }
+  .overlay .box{
+    border-radius:22px; border:1px solid #f6dcdc;
+    box-shadow:0 30px 70px rgba(120,20,20,.25);
+  }
+  .overlay h3{ color:#991b1b; }
+  .hint{ color:#a08085; }
+  .ready-btn{ box-shadow:0 10px 24px rgba(220,38,38,.3); }
+</style>
+<style>
+  /* ===================== 轻量化 + 装饰层 ===================== */
+  :root{
+    --bg:#fffaf9; --card:#ffffff; --ink:#3a2528; --muted:#9c8486;
+    --line:#f8e8e7; --brand:#fb7185; --brand-2:#ef4444;
+    --a:#f87171; --b:#a8a29e;
+  }
+  body{
+    color:var(--ink);
+    background:
+      radial-gradient(820px 380px at 12% -10%, #ffe9e6 0%, transparent 62%),
+      radial-gradient(720px 340px at 90% 0%, #fff3e8 0%, transparent 58%),
+      radial-gradient(900px 520px at 50% 112%, #fff0f3 0%, transparent 62%),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  /* 点阵纹理 */
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:radial-gradient(rgba(239,68,68,.055) 1px, transparent 1px);
+    background-size:24px 24px;
+    -webkit-mask-image:linear-gradient(#000 0%, rgba(0,0,0,.15) 55%, transparent 85%);
+    mask-image:linear-gradient(#000 0%, rgba(0,0,0,.15) 55%, transparent 85%);
+  }
+  header, main, footer, .overlay{ position:relative; z-index:1; }
+  header{
+    background:rgba(255,252,251,.82);
+    border-bottom:1px solid #fbeceb;
+    box-shadow:0 4px 18px rgba(190,90,80,.05);
+  }
+  body::before{
+    height:2px;
+    background:linear-gradient(90deg,#fecdd3,#fda4af 40%,#fdba74);
+    opacity:.9;
+  }
+  h1{
+    background:linear-gradient(120deg,#f87171,#fb7185 50%,#fdba74);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-weight:800;
+  }
+  .badge{ background:#fff5f4; color:#b4534a; border:1px solid #fbe3e0; }
+  .badge .dot{ background:#fb7185; }
+  .badge.a{ background:#fff1ef; color:#c2413a; border-color:#fde2df; }
+  .badge.a .dot{ background:#fb7185; }
+  .badge.b{ background:#faf9f8; color:#78716c; border-color:#f0ebe9; }
+  .badge.b .dot{ background:#a8a29e; }
+  #roomCode{ background:#fffaf3; color:#a16207; border-color:#fde8c8; }
+
+  .settings{
+    background:#fffcfb; border:1px solid #fbe9e7;
+    box-shadow:0 3px 12px rgba(190,90,80,.04);
+  }
+  .settings label{ color:#a08588; }
+  input[type="number"], #num{
+    border:1px solid #f7e3e1; background:#fffdfd;
+  }
+  input[type="number"]:focus, #num:focus{ border-color:#fb7185; box-shadow:0 0 0 3px rgba(251,113,133,.12); }
+
+  button{
+    border:1px solid #f8e3e1; background:#fffdfd; color:#a1544e;
+    font-weight:600; box-shadow:0 2px 8px rgba(200,120,110,.04);
+  }
+  button:hover:not(:disabled){ border-color:#fda4af; color:#c2413a; box-shadow:0 6px 16px rgba(251,113,133,.12); }
+  button.primary{
+    background:linear-gradient(135deg,#fda4af,#fb7185 55%,#ef4444);
+    color:#fff; border:none; box-shadow:0 8px 18px rgba(251,113,133,.22);
+  }
+  button.primary:hover:not(:disabled){ box-shadow:0 10px 22px rgba(251,113,133,.3); }
+
+  .board{
+    background:linear-gradient(180deg,#fffefd,#fff9f8);
+    border:2px solid #fbe8e6; border-radius:22px;
+    box-shadow:0 12px 30px rgba(200,110,100,.07);
+  }
+  .board.myturn{
+    border-color:#fda4af;
+    box-shadow:0 12px 30px rgba(251,113,133,.14), 0 0 0 5px rgba(251,113,133,.07);
+  }
+  .cell{
+    background:#fffdfd; border:1px solid #fbf0ee; color:#7a4a4a;
+    border-radius:13px;
+  }
+  .cell:hover{ transform:translateY(-2px); box-shadow:0 8px 16px rgba(251,113,133,.10); }
+  .cell.marked{
+    background:linear-gradient(150deg,#fda4af,#fb7185);
+    color:#fff; border-color:transparent;
+    box-shadow:0 6px 16px rgba(251,113,133,.22);
+  }
+
+  .card{
+    position:relative; overflow:hidden;
+    background:linear-gradient(180deg,#fffefd,#fffbfa);
+    border:1px solid #fbeae8; border-radius:16px;
+    box-shadow:0 6px 18px rgba(200,110,100,.05);
+    padding-left:16px;
+  }
+  .card::before{
+    content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px;
+    border-radius:99px; background:linear-gradient(#fecdd3,#fdba74); opacity:.8;
+  }
+  .card h3{ color:#b08968; }
+  .turn{ color:#7a3f3f; }
+  .chip{ background:#fff5f4; color:#b4534a; border:1px solid #fbe6e3; }
+  .chip.a{ background:#fff0ee; color:#c2413a; border-color:#fde2df; }
+  .chip.b{ background:#faf9f8; color:#78716c; border-color:#f1ecea; }
+  .chip.me{ background:linear-gradient(135deg,#fda4af,#fb7185); color:#fff; border-color:transparent; }
+  .chip.last{ background:linear-gradient(135deg,#fcd34d,#fbbf24); color:#7c2d12; border-color:transparent; }
+
+  footer{
+    background:rgba(255,252,251,.94);
+    border-top:1px solid #fbe9e7;
+    box-shadow:0 -6px 20px rgba(200,110,100,.04);
+  }
+  .status.ok{ color:#c2413a; }
+  .overlay .box{ border:1px solid #fbeae8; box-shadow:0 26px 60px rgba(120,40,40,.18); }
+  .overlay h3{ color:#b4534a; }
+  .hint{ color:#b39a9c; }
+  .ready-btn{ box-shadow:0 10px 22px rgba(251,113,133,.24); }
 </style>
 </head>
 <body>
@@ -104,13 +289,14 @@
 <header>
   <div style="display:flex;align-items:center;gap:10px">
     <h1>🎲 Bingo 双人联机</h1>
-    <span id="roleBadge" class="badge"><span class="dot"></span><span id="roleText">连接中…</span></span>
+    <span id="roleBadge" class="badge"><span class="dot"></span><span id="roleText">未加入</span></span>
+    <span id="roomCode" class="badge" style="display:none;cursor:pointer" title="点击复制房间码">房间码 <b id="roomCodeText"></b></span>
   </div>
   <div class="settings">
     <label>规格 <input id="size" type="number" min="3" max="7" value="4"> × <span id="sizeText">4</span></label>
     <label>获胜线数 <input id="target" type="number" min="1" max="6" value="2"></label>
     <button id="btn-config">应用设置</button>
-    <button id="btn-restart">重开一局</button>
+    <button id="btn-shuffle">随机排布</button>
     <button id="btn-leave">退出房间</button>
   </div>
 </header>
@@ -118,14 +304,14 @@
 <main>
   <section class="me">
     <h2>我的棋盘</h2>
-    <button id="btn-ready" class="primary ready-btn" style="display:none">准备游戏</button>
+    <button id="btn-ready" class="primary ready-btn hidden">准备游戏</button>
     <div class="board" id="board"></div>
   </section>
 
   <aside class="side">
     <div class="card">
       <h3>当前回合</h3>
-      <div class="turn" id="turnText">连接中…</div>
+      <div class="turn" id="turnText">—</div>
       <div class="sub" id="turnSub"></div>
     </div>
     <div class="card">
@@ -139,8 +325,16 @@
       <div class="stat"><span>玩家 B</span><b id="scoreB">0</b></div>
     </div>
     <div class="card">
-      <h3>已叫数字</h3>
+      <h3>📣 全部叫号记录</h3>
       <div class="chips" id="called"></div>
+    </div>
+    <div class="card">
+      <h3>✍️ 我输入过的 <span class="count" id="myCount"></span></h3>
+      <div class="chips" id="myCalled"><span class="empty">还没有</span></div>
+    </div>
+    <div class="card">
+      <h3>🆚 对方输入过的 <span class="count" id="oppCount"></span></h3>
+      <div class="chips" id="oppCalled"><span class="empty">还没有</span></div>
     </div>
     <div class="card">
       <h3>我的进度</h3>
@@ -151,15 +345,29 @@
 </main>
 
 <footer>
-  <div class="status" id="status">正在连接服务器…</div>
+  <div class="status" id="status">准备中…</div>
   <div class="input-row">
-    <input id="num" inputmode="numeric" autocomplete="off" placeholder="输入数字后回车叫号" />
-    <button class="primary" id="btn-call">叫号</button>
+    <input id="num" autocomplete="off" placeholder="输入要叫的内容，回车" disabled />
+    <button class="primary" id="btn-call" disabled>叫号</button>
   </div>
-  <div class="hint">你叫的数字会点亮「对方」的棋盘；谁先让对方棋盘连成 N 条线，谁获胜。每人只能看到自己的棋盘。</div>
+  <div class="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每局结束自动重新打乱棋盘，双方重新准备即可开下一局。</div>
 </footer>
 
-<div class="overlay" id="overlay">
+<div class="overlay show" id="startOverlay">
+  <div class="box">
+    <h3>Bingo 双人对战</h3>
+    <p>创建房间后把「房间码」发给朋友；他在这页输入房间码就能加入。不需要服务器，也不需要同一台设备。</p>
+    <button class="primary" id="btn-create">创建房间</button>
+    <div style="margin-top:16px;font-size:13px;color:#6b7280">或者，输入朋友给你的房间码</div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input id="codeInput" placeholder="例如 k3f9a2xz" autocomplete="off"
+             style="flex:1;padding:9px 10px;border:1px solid #d9dfef;border-radius:9px;font:inherit;outline:none" />
+      <button id="btn-join">加入</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overOverlay">
   <div class="box">
     <h3 id="ovTitle">—</h3>
     <p id="ovText"></p>
@@ -170,274 +378,643 @@
 <div class="overlay" id="exitOverlay">
   <div class="box">
     <h3>你已退出房间</h3>
-    <p>位置已被释放，其他人可以加入；你也可以重新进入。</p>
+    <p>位置已释放，其他人可以加入。</p>
     <button class="primary" id="btn-reenter">重新进入</button>
   </div>
 </div>
 
 <script>
-(function () {
+/**
+ * Bingo 双人对战 —— 纯前端核心逻辑（无服务器）
+ *
+ * 同步方式：ntfy.sh 公共消息频道（无需注册）。
+ * 每个房间 = 一个 topic；消息里只有「谁叫了哪个内容」，
+ * 自己的棋盘排列永远不离开浏览器，所以对方看不到你的布局。
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.BingoCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var pid = (function () {
-    var p = sessionStorage.getItem("bingo_pid");
-    if (!p) {
-      p = "p" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      sessionStorage.setItem("bingo_pid", p);
+  var NTFY = "https://ntfy.mzte.de";
+  var STALE_MS = 25000;
+
+  function hashSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
-    return p;
-  })();
-
-  var state = null;
-  var builtN = 0;
-  var busy = false;
-  var exited = false;
-  var rejoining = false;
-
-  var $ = function (id) { return document.getElementById(id); };
-  var boardEl = $("board");
-  var statusEl = $("status");
-  var overlay = $("overlay");
-
-  function setStatus(text, kind) {
-    statusEl.textContent = text;
-    statusEl.className = "status" + (kind ? " " + kind : "");
+    return h >>> 0;
   }
 
-  async function post(path, body) {
-    var res = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.assign({ pid: pid }, body || {}))
-    });
-    return res.json();
+  function makeRng(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
   }
 
-  async function join() {
-    try {
-      var r = await post("/join", {});
-      if (r.role === null) {
-        setStatus("房间已满（只能两个人玩），请稍后再试。", "err");
+  function defaultItems(n) {
+    var a = [];
+    for (var i = 1; i <= n * n; i++) a.push(String(i));
+    return a;
+  }
+
+  function shuffle(items, seed) {
+    var arr = items.slice();
+    var rnd = makeRng(seed);
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function lineIndexes(n) {
+    var out = [];
+    var r, c, line;
+    for (r = 0; r < n; r++) {
+      line = [];
+      for (c = 0; c < n; c++) line.push(r * n + c);
+      out.push(line);
+    }
+    for (c = 0; c < n; c++) {
+      line = [];
+      for (r = 0; r < n; r++) line.push(r * n + c);
+      out.push(line);
+    }
+    var d1 = [], d2 = [];
+    for (var i = 0; i < n; i++) {
+      d1.push(i * n + i);
+      d2.push(i * n + (n - 1 - i));
+    }
+    out.push(d1, d2);
+    return out;
+  }
+
+  // marked 是以"内容"为 key 的对象
+  function completed(board, marked, n) {
+    var lines = lineIndexes(n);
+    var count = 0, cells = [];
+    var seen = {};
+    for (var i = 0; i < lines.length; i++) {
+      var ok = true;
+      for (var j = 0; j < lines[i].length; j++) {
+        if (!marked[board[lines[i][j]]]) { ok = false; break; }
       }
-    } catch (e) {
-      setStatus("连接失败：" + e.message, "err");
+      if (ok) {
+        count++;
+        for (var k = 0; k < lines[i].length; k++) {
+          var idx = lines[i][k];
+          if (!seen[idx]) { seen[idx] = true; cells.push(idx); }
+        }
+      }
+    }
+    return { count: count, cells: cells };
+  }
+
+  function emptyState() {
+    return {
+      slots: { A: null, B: null },
+      ready: { A: false, B: false },
+      started: false,
+      round: null,
+      calls: [],
+      over: false,
+      winner: null,
+      scores: { A: 0, B: 0 },
+      n: 4,
+      target: 2,
+      items: defaultItems(4),
+      lastSeen: { A: 0, B: 0 }
+    };
+  }
+
+  function roleOf(st, pid) {
+    if (pid && st.slots.A === pid) return "A";
+    if (pid && st.slots.B === pid) return "B";
+    return null;
+  }
+
+  function resetRound(st, roundId) {
+    st.started = false;
+    st.ready = { A: false, B: false };
+    st.calls = [];
+    st.over = false;
+    st.winner = null;
+    st.round = roundId;
+  }
+
+  function other(role) { return role === "A" ? "B" : "A"; }
+
+  function normItems(list, n) {
+    if (!Array.isArray(list)) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = String(list[i]).trim();
+      if (!s) continue;
+      out.push(s);
+    }
+    var uniq = [];
+    var seen = {};
+    for (var j = 0; j < out.length; j++) {
+      if (!seen[out[j]]) { seen[out[j]] = true; uniq.push(out[j]); }
+    }
+    if (uniq.length !== n * n) return null;
+    return uniq;
+  }
+
+  function fold(messages) {
+    var st = emptyState();
+    var sorted = messages.slice().sort(function (a, b) {
+      if (a.time !== b.time) return a.time - b.time;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    for (var i = 0; i < sorted.length; i++) {
+      var m = sorted[i];
+      var d = (m && m.data) || {};
+      var t = d.t;
+
+      if (t === "join") {
+        if (!d.pid) continue;
+        if (st.slots.A === d.pid || st.slots.B === d.pid) continue;
+        if (st.slots.A === null) st.slots.A = d.pid;
+        else if (st.slots.B === null) st.slots.B = d.pid;
+        else continue;
+        resetRound(st, m.id);
+      } else if (t === "leave") {
+        var rl = roleOf(st, d.pid);
+        if (!rl) continue;
+        st.slots[rl] = null;
+        st.lastSeen[rl] = 0;
+        resetRound(st, m.id);
+        if (!st.slots.A && !st.slots.B) st.scores = { A: 0, B: 0 };
+      } else if (t === "ready") {
+        var rr = roleOf(st, d.pid);
+        if (!rr || st.over) continue;
+        st.ready[rr] = true;
+        if (st.slots.A && st.slots.B && st.ready.A && st.ready.B) {
+          st.started = true;
+          st.calls = [];
+          st.over = false;
+          st.winner = null;
+          st.round = m.id;
+        }
+      } else if (t === "call") {
+        var rc = roleOf(st, d.pid);
+        if (!rc || !st.started || st.over) continue;
+        var turn = (st.calls.length % 2 === 0) ? "A" : "B";
+        if (rc !== turn) continue;
+        var item = String(d.item == null ? "" : d.item).trim();
+        if (!item) continue;
+        var dup = false;
+        for (var c = 0; c < st.calls.length; c++) {
+          if (st.calls[c].item === item && st.calls[c].by === rc) { dup = true; break; }
+        }
+        if (dup) continue;
+        st.calls.push({ item: item, by: rc });
+      } else if (t === "lose") {
+        var rlos = roleOf(st, d.pid);
+        if (!rlos || !st.started || st.over) continue;
+        st.over = true;
+        st.winner = other(rlos);
+        st.scores[st.winner] += 1;
+      } else if (t === "restart") {
+        if (!roleOf(st, d.pid)) continue;
+        resetRound(st, m.id);
+      } else if (t === "config") {
+        var rcfg = roleOf(st, d.pid);
+        if (!rcfg) continue;
+        var n = Number(d.n), target = Number(d.target);
+        if (!(n >= 3 && n <= 7) || !(target >= 1 && target <= 6)) continue;
+        if (n === st.n && target === st.target) continue;
+        st.n = n;
+        st.target = target;
+        resetRound(st, m.id);
+      } else if (t === "ping") {
+        var rp = roleOf(st, d.pid);
+        if (rp) st.lastSeen[rp] = Math.max(st.lastSeen[rp], m.time);
+      }
+    }
+    return st;
+  }
+
+  function turnOf(st) {
+    if (!st.started || st.over) return null;
+    return (st.calls.length % 2 === 0) ? "A" : "B";
+  }
+
+  function online(st, role, now) {
+    if (!st.slots[role]) return false;
+    return now - (st.lastSeen[role] || 0) < STALE_MS;
+  }
+
+  function parseNdjson(text) {
+    var out = [];
+    var lines = (text || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      try {
+        var obj = JSON.parse(line);
+        if (obj && obj.event === "message") {
+          var data = null;
+          try { data = JSON.parse(obj.message); } catch (e) { data = null; }
+          if (data && data.t) out.push({ id: obj.id, time: obj.time, data: data });
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return out;
+  }
+
+  function fetchSince(topic, since) {
+    var url = NTFY + "/" + encodeURIComponent(topic) + "/json?poll=1&since=" + encodeURIComponent(since || "all");
+    return fetch(url, { cache: "no-store" }).then(function (r) { return r.text(); }).then(parseNdjson);
+  }
+
+  function publish(topic, data) {
+    return fetch(NTFY + "/" + encodeURIComponent(topic), {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      if (!r.ok) throw new Error("publish failed " + r.status);
+      return r.json();
+    });
+  }
+
+  function newTopic() {
+    var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    var s = "bingo-";
+    for (var i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  function newPid() {
+    return "p" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  return {
+    NTFY: NTFY,
+    STALE_MS: STALE_MS,
+    fold: fold,
+    turnOf: turnOf,
+    online: online,
+    roleOf: roleOf,
+    completed: completed,
+    shuffle: shuffle,
+    defaultItems: defaultItems,
+    hashSeed: hashSeed,
+    fetchSince: fetchSince,
+    publish: publish,
+    parseNdjson: parseNdjson,
+    newTopic: newTopic,
+    newPid: newPid,
+    other: other
+  };
+});
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var C = window.BingoCore;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var topic = "";
+  var pid = "";
+  var messages = [];
+  var lastId = "all";
+  var state = null;
+  var myRole = null;
+  var board = null;
+  var boardRound = null;
+  var loseSent = null;
+  var stopped = false;
+  var pollTimer = null;
+  var pingTimer = null;
+
+  function readHash() {
+    var m = location.hash.match(/r=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : "";
+  }
+
+  function startRoom(t) {
+    topic = t;
+    location.hash = "r=" + t;
+    pid = sessionStorage.getItem("pid_" + t);
+    if (!pid) { pid = C.newPid(); sessionStorage.setItem("pid_" + t, pid); }
+    $("startOverlay").classList.remove("show");
+    $("roomCodeText").textContent = t.replace(/^bingo-/, "");
+    $("roomCode").style.display = "";
+    boot();
+  }
+
+  async function boot() {
+    stopped = false;
+    try { await C.publish(topic, { t: "join", pid: pid }); } catch (e) { setStatus("连接失败：" + e.message, "err"); }
+    startStream();
+  }
+
+  var es = null;
+  var seen = {};
+
+  function handleMsg(obj) {
+    if (!obj || obj.event !== "message" || seen[obj.id]) return;
+    seen[obj.id] = true;
+    var data = null;
+    try { data = JSON.parse(obj.message); } catch (e) { return; }
+    if (!data || !data.t) return;
+    messages.push({ id: obj.id, time: obj.time, data: data });
+    state = C.fold(messages);
+    myRole = state ? C.roleOf(state, pid) : null;
+    ensureBoard();
+    render();
+    checkWin();
+  }
+
+  function startStream() {
+    if (!window.EventSource) { setStatus("浏览器版本太旧，请用 Chrome / Edge 打开。", "err"); return; }
+    var url = C.NTFY + "/" + encodeURIComponent(topic) + "/sse?since=all";
+    es = new EventSource(url);
+    es.onmessage = function (e) {
+      var obj = null;
+      try { obj = JSON.parse(e.data); } catch (err) { return; }
+      handleMsg(obj);
+    };
+    es.onerror = function () { setStatus("连接中断，正在自动重连…", "err"); };
+  }
+
+  function ensureBoard() {
+    if (!state) return;
+    var size = state.n * state.n;
+    if (!board || board.length !== size) {
+      board = C.shuffle(C.defaultItems(state.n), Date.now());
+      boardRound = state.round;
+      return;
+    }
+    // 新的一局开始 → 自动随机打乱棋盘
+    if (state.started && state.round && state.round !== boardRound) {
+      board = C.shuffle(board, Date.now());
+      boardRound = state.round;
     }
   }
 
-  async function sync() {
-    if (exited) return;
-    try {
-      var res = await fetch("/state?pid=" + encodeURIComponent(pid), { cache: "no-store" });
-      var s = await res.json();
-      state = s;
-      render(s);
-    } catch (e) {
-      setStatus("连接中断，正在重试…", "err");
+  function markedSet() {
+    var s = {};
+    if (!state || !myRole) return s;
+    for (var i = 0; i < state.calls.length; i++) {
+      if (state.calls[i].by !== myRole) s[state.calls[i].item] = true;
     }
+    return s;
   }
 
   function buildBoard(n) {
-    boardEl.style.setProperty("--n", n);
-    boardEl.innerHTML = "";
+    var el = $("board");
+    el.style.setProperty("--n", n);
+    el.innerHTML = "";
     for (var i = 0; i < n * n; i++) {
-      var cell = document.createElement("div");
-      cell.className = "cell";
-      boardEl.appendChild(cell);
+      var d = document.createElement("div");
+      d.className = "cell";
+      el.appendChild(d);
     }
-    builtN = n;
   }
 
-  function render(s) {
-    if (!s || s.role === null) {
-      if (exited) {
-        $("roleText").textContent = "已退出";
-        $("turnText").textContent = "已退出房间";
-        return;
+  function setStatus(t, k) { var el = $("status"); el.textContent = t; el.className = "status" + (k ? " " + k : ""); }
+
+  function render() {
+    if (!state) return;
+    var bothIn = !!(state.slots.A && state.slots.B);
+
+    $("roleText").textContent = myRole ? "你是玩家 " + myRole : (bothIn ? "房间已满" : "等待加入…");
+    $("roleBadge").className = "badge" + (myRole ? " " + myRole.toLowerCase() : "");
+
+    $("size").value = state.n;
+    $("sizeText").textContent = state.n;
+    $("target").value = state.target;
+    $("targetText").textContent = state.target;
+    $("scoreA").textContent = state.scores.A;
+    $("scoreB").textContent = state.scores.B;
+
+    if (board && board.length === state.n * state.n) {
+      if ($("board").children.length !== board.length || Number($("board").style.getPropertyValue("--n")) !== state.n) buildBoard(state.n);
+      var mk = markedSet();
+      var done = C.completed(board, mk, state.n);
+      var cells = $("board").children;
+      var win = {};
+      (done.cells || []).forEach(function (i) { win[i] = true; });
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].textContent = board[i];
+        cells[i].classList.toggle("marked", !!mk[board[i]]);
+        cells[i].classList.toggle("win", !!win[i]);
       }
-      $("roleText").textContent = s && s.full ? "房间已满" : "等待加入…";
-      $("turnText").textContent = s && s.full ? "房间已满（两人在玩）" : "未加入";
-      $("num").disabled = true;
-      $("btn-call").disabled = true;
-      if (s && s.full) setStatus("房间已满，等其中一人退出后再试。", "err");
-      else if (s && !rejoining) {
-        rejoining = true;
-        setStatus("会话已断开，正在重新加入…");
-        join().then(function () { rejoining = false; return sync(); });
-      }
-      return;
+      $("doneLines").textContent = done.count;
+    } else if (!state.started) {
+      buildBoard(state.n);
+      var cs = $("board").children;
+      for (var k = 0; k < cs.length; k++) cs[k].textContent = "";
     }
 
-    var role = s.role;
-    $("roleText").textContent = "你是玩家 " + role;
-    $("roleBadge").className = "badge " + role.toLowerCase();
+    var turn = C.turnOf(state);
+    var myTurn = !!myRole && turn === myRole;
+    $("board").classList.toggle("myturn", myTurn);
 
-    $("size").value = s.n;
-    $("sizeText").textContent = s.n;
-    $("target").value = s.target;
-    $("targetText").textContent = s.target;
-    $("scoreA").textContent = s.scores.A;
-    $("scoreB").textContent = s.scores.B;
-    $("doneLines").textContent = s.done_lines;
-
-    if (builtN !== s.n) buildBoard(s.n);
-    var cells = boardEl.children;
-    var winSet = {};
-    (s.winCells || []).forEach(function (i) { winSet[i] = true; });
-    for (var i = 0; i < cells.length; i++) {
-      cells[i].textContent = s.board[i];
-      cells[i].classList.toggle("marked", !!s.marked[i]);
-      cells[i].classList.toggle("win", !!winSet[i]);
-    }
-
-    var started = !!s.started;
-    var myTurn = started && !s.over && s.turn === role;
-    boardEl.classList.toggle("myturn", myTurn);
-
-    var readyBtn = $("btn-ready");
-    var canReady = !!s.bothPresent && !started && !s.over;
-    readyBtn.style.display = canReady ? "" : "none";
-    readyBtn.textContent = s.myReady ? "已准备，等待对手…" : "准备游戏";
-    readyBtn.disabled = !!s.myReady;
-
-    $("myReadyText").textContent = s.myReady ? "✓ 已准备" : "—";
-    $("oppReadyText").textContent = s.oppReady ? "✓ 已准备" : "—";
-
-    if (s.over) {
+    if (state.over) {
       $("turnText").textContent = "本局结束";
       $("turnSub").textContent = "";
-    } else if (!s.opponentJoined) {
+    } else if (!bothIn) {
       $("turnText").textContent = "等待对手加入";
-      $("turnSub").textContent = "把网址发给朋友，他打开后自动成为玩家 B";
-    } else if (!started) {
-      $("turnText").textContent = s.myReady ? "已准备" : "等待开始";
-      $("turnSub").textContent = s.myReady
-        ? "等待对手点「准备游戏」"
-        : "双方都点「准备游戏」后自动开始";
+      $("turnSub").textContent = "把房间码发给朋友";
+    } else if (!state.started) {
+      $("turnText").textContent = state.ready[myRole] ? "已准备" : "等待开始";
+      $("turnSub").textContent = state.ready[myRole] ? "等待对手点「准备游戏」" : "双方都点「准备游戏」后开始";
     } else if (myTurn) {
       $("turnText").textContent = "轮到你了";
-      $("turnSub").textContent = "输入一个还没被叫过的数字";
+      $("turnSub").textContent = "输入要叫的内容";
     } else {
       $("turnText").textContent = "轮到对方";
-      $("turnSub").textContent = "等待玩家 " + s.opponent + " 叫号";
+      $("turnSub").textContent = "等待对方叫号";
     }
 
-    // 已叫数字
+    var canReady = bothIn && !state.started && !state.over && myRole && !state.ready[myRole];
+    var rb = $("btn-ready");
+    rb.classList.toggle("hidden", !canReady);
+    rb.disabled = !canReady;
+
+    $("myReadyText").textContent = myRole && state.ready[myRole] ? "✓ 已准备" : "—";
+    $("oppReadyText").textContent = myRole && state.ready[C.other(myRole)] ? "✓ 已准备" : "—";
+
     var called = $("called");
     called.innerHTML = "";
-    var used = {};
-    s.called.forEach(function (x) { used[x] = true; });
-    var last = s.called.length ? s.called[s.called.length - 1] : null;
-    for (var v = 1; v <= s.n * s.n; v++) {
-      var chip = document.createElement("span");
-      chip.className = "chip" + (used[v] ? " used" : "") + (v === last ? " last" : "");
-      chip.textContent = v;
-      called.appendChild(chip);
+    if (!state.calls.length) {
+      called.innerHTML = '<span class="empty">还没有</span>';
+    } else {
+      var lastCall = state.calls[state.calls.length - 1];
+      state.calls.forEach(function (c) {
+        var chip = document.createElement("span");
+        chip.className = "chip " + (c.by === "A" ? "a" : "b") + (c === lastCall ? " last" : "");
+        chip.textContent = c.item;
+        called.appendChild(chip);
+      });
     }
 
-    // 输入可用性
-    var canCall = started && !s.over && s.opponentJoined && myTurn;
+    var myCalls = [], oppCalls = [];
+    state.calls.forEach(function (c) {
+      if (c.by === myRole) myCalls.push(c.item);
+      else oppCalls.push(c.item);
+    });
+    function fill(el, list, cls) {
+      el.innerHTML = "";
+      if (!list.length) { el.innerHTML = '<span class="empty">还没有</span>'; return; }
+      list.forEach(function (it) {
+        var chip = document.createElement("span");
+        chip.className = "chip " + cls;
+        chip.textContent = it;
+        el.appendChild(chip);
+      });
+    }
+    fill($("myCalled"), myCalls, "me");
+    fill($("oppCalled"), oppCalls, "b");
+    $("myCount").textContent = myCalls.length ? "(" + myCalls.length + ")" : "";
+    $("oppCount").textContent = oppCalls.length ? "(" + oppCalls.length + ")" : "";
+
+    var canCall = !!myRole && state.started && !state.over && myTurn;
     $("num").disabled = !canCall;
     $("btn-call").disabled = !canCall;
-    $("btn-config").disabled = false;
-    $("btn-restart").disabled = false;
 
-    if (!s.over) {
-      if (!s.opponentJoined) setStatus("等待对手加入…（把网址发给朋友）");
-      else if (!started) {
-        if (s.myReady) setStatus("你已准备，等待对手点「准备游戏」…", "ok");
-        else setStatus("双方都点「准备游戏」后自动开始。", "ok");
-      }
-      else if (myTurn) setStatus("轮到你了，输入数字叫号。", "ok");
-      else setStatus("等待玩家 " + s.opponent + " 叫号…");
-      overlay.classList.remove("show");
+    if (!state.over) {
+      $("overOverlay").classList.remove("show");
+      if (!bothIn) setStatus("等待对手加入…把房间码发给朋友");
+      else if (!state.started) setStatus(state.ready[myRole] ? "你已准备，等待对手…" : "双方都点「准备游戏」后开始。");
+      else if (myTurn) setStatus("轮到你了，输入内容叫号。", "ok");
+      else setStatus("等待对方叫号…");
     } else {
-      var win = s.winner === role;
-      $("ovTitle").textContent = win ? "🎉 你赢了！" : "😵 你输了";
-      $("ovText").textContent = win
-        ? "你让对方的棋盘连成了 " + s.target + " 条线。"
-        : "对方让你的棋盘连成了 " + s.target + " 条线。";
-      overlay.classList.add("show");
+      var winFlag = state.winner === myRole;
+      $("ovTitle").textContent = winFlag ? "🎉 你赢了！" : "😵 你输了";
+      $("ovText").textContent = winFlag ? "对方棋盘已经连成 " + state.target + " 条线。" : "你的棋盘已经连成 " + state.target + " 条线。";
+      $("overOverlay").classList.add("show");
     }
   }
 
-  async function callNumber() {
-    if (busy) return;
-    var raw = $("num").value.trim();
-    if (!/^\d+$/.test(raw)) { setStatus("请输入一个整数。", "err"); return; }
-    busy = true;
-    try {
-      var r = await post("/action", { type: "call", num: parseInt(raw, 10) });
-      if (!r.ok) setStatus(r.error, "err");
-      else { $("num").value = ""; setStatus("已叫号。", "ok"); }
-      await sync();
-    } catch (e) {
-      setStatus("网络错误：" + e.message, "err");
-    } finally {
-      busy = false;
-      $("num").focus();
+  async function checkWin() {
+    if (!state || !state.started || state.over || !myRole || !board) return;
+    var done = C.completed(board, markedSet(), state.n);
+    if (done.count >= state.target && loseSent !== state.round) {
+      loseSent = state.round;
+      try { await C.publish(topic, { t: "lose", pid: pid }); } catch (e) {}
     }
   }
 
-  $("btn-ready").addEventListener("click", async function () {
-    var r = await post("/action", { type: "ready", ready: true });
-    if (!r.ok) setStatus(r.error, "err");
-    await sync();
+  async function act(obj) {
+    var data = Object.assign({ pid: pid }, obj);
+    for (var i = 0; i < 3; i++) {
+      try { await C.publish(topic, data); return; }
+      catch (e) {
+        if (i === 2) setStatus("发送失败：" + e.message + "（已重试 3 次）", "err");
+        else await new Promise(function (r) { setTimeout(r, 700); });
+      }
+    }
+  }
+
+  async function callItem() {
+    var val = $("num").value.trim();
+    if (!val) { setStatus("请输入内容。", "err"); return; }
+    $("num").value = "";
+    await act({ t: "call", item: val });
+  }
+
+
+  $("board").addEventListener("click", function (e) {
+    var cell = e.target.closest(".cell");
+    if (!cell) return;
+    if (!state || state.started || state.over || !myRole) return;
+    var idx = Array.prototype.indexOf.call($("board").children, cell);
+    var cur = board && board[idx] != null ? board[idx] : "";
+    var val = prompt("输入这个格子的内容（点取消/留空可清除）", cur);
+    if (val === null) return;
+    board[idx] = val.trim();
+    render();
+    setStatus("已修改第 " + (idx + 1) + " 格。", "ok");
   });
 
-  $("btn-call").addEventListener("click", callNumber);  $("num").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); callNumber(); }
+  $("btn-create").addEventListener("click", function () { startRoom(C.newTopic()); });
+
+  $("btn-join").addEventListener("click", function () {
+    var code = ($("codeInput").value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (code.length < 4) { alert("房间码不对，至少 4 位。"); return; }
+    startRoom("bingo-" + code);
   });
 
-  $("btn-config").addEventListener("click", async function () {
+  $("codeInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("btn-join").click(); }
+  });
+
+  $("roomCode").addEventListener("click", function () {
+    var code = $("roomCodeText").textContent;
+    if (!code) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(code);
+    setStatus("房间码 " + code + " 已复制。", "ok");
+  });
+
+  $("btn-ready").addEventListener("click", function () {
+    if (!board) return;
+    for (var i = 0; i < board.length; i++) {
+      if (!String(board[i] || "").trim()) { setStatus("还有空格子，先点格子填上内容。", "err"); return; }
+    }
+    act({ t: "ready" });
+  });
+  $("btn-call").addEventListener("click", callItem);
+  $("num").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); callItem(); } });
+
+  $("btn-config").addEventListener("click", function () {
     var n = parseInt($("size").value, 10);
-    var t = parseInt($("target").value, 10);
-    var r = await post("/action", { type: "config", n: n, target: t });
-    if (!r.ok) setStatus(r.error, "err");
-    else setStatus("设置已应用，棋盘重新开始。", "ok");
-    await sync();
+    var target = parseInt($("target").value, 10);
+    if (!(n >= 3 && n <= 7)) { setStatus("规格只能是 3~7。", "err"); return; }
+    if (!(target >= 1 && target <= 6)) { setStatus("获胜线数只能是 1~6。", "err"); return; }
+    act({ t: "config", n: n, target: target });
   });
 
-  $("btn-restart").addEventListener("click", async function () {
-    var r = await post("/action", { type: "restart" });
-    if (!r.ok) setStatus(r.error, "err");
-    overlay.classList.remove("show");
-    await sync();
+  $("btn-shuffle").addEventListener("click", function () {
+    if (!state) return;
+    if (state.started) { setStatus("已经开始了，不能再排布。", "err"); return; }
+    if (!board) return;
+    board = C.shuffle(board, Date.now());
+    render();
+    setStatus("已重新随机排布，可以再点几次。", "ok");
   });
 
-  $("btn-again").addEventListener("click", async function () {
-    await post("/action", { type: "restart" });
-    overlay.classList.remove("show");
-    await sync();
-  });
+  $("btn-again").addEventListener("click", function () { $("overOverlay").classList.remove("show"); act({ t: "restart" }); });
 
   $("btn-leave").addEventListener("click", async function () {
-    if (!confirm("确定退出房间？你的位置会释放，其他人可以加入。")) return;
-    try { await post("/leave", {}); } catch (e) { /* 忽略 */ }
-    exited = true;
-    overlay.classList.remove("show");
+    if (!confirm("确定退出？位置会释放给别人。")) return;
+    await act({ t: "leave" });
+    stopped = true;
+    clearTimeout(pollTimer);
+    clearInterval(pingTimer);
     $("exitOverlay").classList.add("show");
-    setStatus("已退出房间，位置已释放。", "ok");
+    setStatus("已退出房间。", "ok");
   });
 
-  $("btn-reenter").addEventListener("click", async function () {
+  $("btn-reenter").addEventListener("click", function () {
     $("exitOverlay").classList.remove("show");
-    exited = false;
-    await join();
-    await sync();
+    stopped = false;
+    boot();
   });
+
+  var t0 = readHash();
+  if (t0) startRoom(t0);
 
   window.addEventListener("pagehide", function () {
-    if (exited) return;
+    if (stopped || !myRole) return;
     try {
-      navigator.sendBeacon("/leave", new Blob([JSON.stringify({ pid: pid })], { type: "application/json" }));
-    } catch (e) { /* 忽略 */ }
+      navigator.sendBeacon(C.NTFY + "/" + encodeURIComponent(topic),
+        new Blob([JSON.stringify({ t: "leave", pid: pid })], { type: "text/plain" }));
+    } catch (e) { /* ignore */ }
   });
-
-  (async function boot() {
-    await join();
-    await sync();
-    setInterval(sync, 800);
-  })();
 })();
 </script>
 </body>
