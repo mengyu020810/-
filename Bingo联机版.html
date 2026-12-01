@@ -722,14 +722,14 @@
 
   var es = null;
   var seen = {};
+  var polling = false;
+  var pollTimer = null;
+  var lastId = "all";
 
-  function handleMsg(obj) {
-    if (!obj || obj.event !== "message" || seen[obj.id]) return;
-    seen[obj.id] = true;
-    var data = null;
-    try { data = JSON.parse(obj.message); } catch (e) { return; }
-    if (!data || !data.t) return;
-    messages.push({ id: obj.id, time: obj.time, data: data });
+  function applyMessage(id, time, data) {
+    if (!data || !data.t || seen[id]) return;
+    seen[id] = true;
+    messages.push({ id: id, time: time, data: data });
     state = C.fold(messages);
     myRole = state ? C.roleOf(state, pid) : null;
     ensureBoard();
@@ -738,15 +738,47 @@
   }
 
   function startStream() {
-    if (!window.EventSource) { setStatus("浏览器版本太旧，请用 Chrome / Edge 打开。", "err"); return; }
+    if (!window.EventSource) { startPolling(); return; }
     var url = C.NTFY + "/" + encodeURIComponent(topic) + "/sse?since=all";
     es = new EventSource(url);
+    es.onopen = function () { setStatus("已连接，等待操作…"); };
     es.onmessage = function (e) {
       var obj = null;
       try { obj = JSON.parse(e.data); } catch (err) { return; }
-      handleMsg(obj);
+      if (!obj || obj.event !== "message") return;
+      var data = null;
+      try { data = JSON.parse(obj.message); } catch (err) { return; }
+      applyMessage(obj.id, obj.time, data);
     };
-    es.onerror = function () { setStatus("连接中断，正在自动重连…", "err"); };
+    es.onerror = function () {
+      if (es) { try { es.close(); } catch (err) {} es = null; }
+      startPolling();
+    };
+    // 5 秒内没有任何消息/打开事件，也切轮询
+    setTimeout(function () { if (!es && !polling) startPolling(); }, 5000);
+  }
+
+  function startPolling() {
+    if (polling || stopped) return;
+    polling = true;
+    setStatus("推送不可用，已切换为轮询同步…", "ok");
+    pollLoop();
+  }
+
+  async function pollOnce() {
+    try {
+      var batch = await C.fetchSince(topic, lastId);
+      if (batch.length) {
+        lastId = batch[batch.length - 1].id;
+        batch.forEach(function (m) { applyMessage(m.id, m.time, m.data); });
+      }
+    } catch (e) { /* 下一轮重试 */ }
+  }
+
+  async function pollLoop() {
+    if (stopped) return;
+    await pollOnce();
+    pollTimer = setTimeout(pollLoop, 2500);
   }
 
   function ensureBoard() {
@@ -912,7 +944,11 @@
   async function act(obj) {
     var data = Object.assign({ pid: pid }, obj);
     for (var i = 0; i < 3; i++) {
-      try { await C.publish(topic, data); return; }
+      try {
+        await C.publish(topic, data);
+        if (polling) setTimeout(pollOnce, 250);
+        return;
+      }
       catch (e) {
         if (i === 2) setStatus("发送失败：" + e.message + "（已重试 3 次）", "err");
         else await new Promise(function (r) { setTimeout(r, 700); });
