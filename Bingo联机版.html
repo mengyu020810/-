@@ -733,7 +733,7 @@
   function startTransport() {
     if (es) { try { es.close(); } catch (e) {} es = null; }
     if (polling) { clearTimeout(pollTimer); polling = false; }
-    transportName = "SSE";
+    transportName = "SSE+轮询";
     if (!window.EventSource) { startPolling(); return; }
     setStatus("正在连接同步服务…");
     var url = C.NTFY + "/" + encodeURIComponent(topic) + "/sse?since=all";
@@ -758,13 +758,14 @@
       if (es) { try { es.close(); } catch (err) {} es = null; }
       startPolling();
     };
-    setTimeout(function () { if (!connected && !polling) startPolling(); }, 6000);
+    // SSE 可能被代理缓冲，轮询同时开一路，谁先到用谁（按消息 id 去重）
+    setTimeout(function () { if (!polling) startPolling(); }, 1500);
   }
 
   function startPolling() {
     if (polling || stopped) return;
     polling = true;
-    transportName = "轮询";
+    if (!transportName) transportName = "轮询";
     setStatus("已切换为轮询同步…", "ok");
     pollLoop();
   }
