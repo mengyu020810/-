@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>我的小游戏</title>
+<style>
+  :root{
+    --bg:#fffaf9; --ink:#3a2528; --muted:#9c8486;
+    --line:#fbeae8; --brand:#fb7185; --brand2:#ef4444;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh; display:flex; flex-direction:column;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); background:
+      radial-gradient(820px 380px at 12% -10%, #ffe9e6 0%, transparent 62%),
+      radial-gradient(720px 340px at 90% 0%, #fff3e8 0%, transparent 58%),
+      radial-gradient(900px 520px at 50% 112%, #fff0f3 0%, transparent 62%),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:radial-gradient(rgba(239,68,68,.055) 1px, transparent 1px);
+    background-size:24px 24px;
+    -webkit-mask-image:linear-gradient(#000 0%, rgba(0,0,0,.15) 55%, transparent 85%);
+            mask-image:linear-gradient(#000 0%, rgba(0,0,0,.15) 55%, transparent 85%);
+  }
+  body::before{
+    content:""; position:fixed; top:0; left:0; right:0; height:2px; z-index:5;
+    background:linear-gradient(90deg,#fecdd3,#fda4af 40%,#fdba74);
+  }
+  main{position:relative;z-index:1;flex:1;width:100%;max-width:960px;margin:0 auto;padding:56px 22px 40px}
+  header{text-align:center;margin-bottom:38px}
+  h1{
+    font-size:clamp(28px,4.4vw,40px); font-weight:800; letter-spacing:1px;
+    background:linear-gradient(120deg,#f87171,#fb7185 50%,#fdba74);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  header p{margin-top:12px;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+  .item{
+    position:relative; display:block; text-decoration:none; color:inherit;
+    background:linear-gradient(180deg,#fffefd,#fffbfa);
+    border:1px solid var(--line); border-radius:18px; padding:22px 20px 20px;
+    box-shadow:0 8px 22px rgba(200,110,100,.06);
+    transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    overflow:hidden;
+  }
+  .item::before{
+    content:""; position:absolute; left:0; top:16px; bottom:16px; width:3px;
+    border-radius:99px; background:linear-gradient(#fecdd3,#fdba74); opacity:.85;
+  }
+  .item:hover{transform:translateY(-3px);border-color:#fda4af;box-shadow:0 14px 30px rgba(251,113,133,.16)}
+  .icon{font-size:26px;display:block;margin-bottom:10px}
+  .item h2{font-size:17px;margin-bottom:6px;color:#8a3f3f}
+  .item p{font-size:13px;color:var(--muted);line-height:1.6}
+  .tag{
+    display:inline-block;margin-top:12px;font-size:11px;padding:3px 10px;border-radius:999px;
+    background:#fff1ef;color:#c2413a;border:1px solid #fde2df;
+  }
+  .item.soon{opacity:.7;cursor:default}
+  .item.soon:hover{transform:none;box-shadow:0 8px 22px rgba(200,110,100,.06);border-color:var(--line)}
+  footer{position:relative;z-index:1;text-align:center;color:#b39a9c;font-size:12px;padding:26px 20px 34px}
+  footer code{background:#fff5f4;border:1px solid #fbe6e3;border-radius:6px;padding:1px 6px;font-size:11px;color:#a1544e}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🎲 我的小游戏</h1>
+    <p>挑一个开始玩吧</p>
+  </header>
+
+  <div class="grid">
+    <a class="item" href="Bingo联机版.html">
+      <span class="icon">🎯</span>
+      <h2>Bingo 双人联机</h2>
+      <p>异地两人对战：各自随机排布棋盘，轮流叫号，先让对方连成指定线数者获胜。</p>
+      <span class="tag">双人在线 · 房间码加入</span>
+    </a>
+
+    <div class="item soon">
+      <span class="icon">✨</span>
+      <h2>更多游戏</h2>
+      <p>以后做的游戏放在同一个仓库里，只要在下面加一行链接就能出现在这里。</p>
+      <span class="tag">敬请期待</span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  新增游戏方法：上传 <code>game2.html</code>，然后在 <code>index.html</code> 里复制一个卡片，修改链接地址即可。
+</footer>
+</body>
+</html>
