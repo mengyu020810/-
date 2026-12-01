@@ -806,6 +806,7 @@ safe-buffer/index.js:
   function publish(data) {
     if (!mqttClient || !mqttClient.connected) { setStatus("还没连上服务器，请稍候…", "err"); return; }
     if (!data.id) { msgSeq++; data.id = pid + "-" + msgSeq; data.from = pid; }
+    if (!data.ts) data.ts = Date.now();
     mqttClient.publish(mqttTopic(), JSON.stringify(data), { qos: 0 });
     receive(data);
   }
@@ -814,7 +815,9 @@ safe-buffer/index.js:
     if (!d || !d.t) return;
     if (d.id && seen[d.id]) return;
     if (d.id) seen[d.id] = true;
-    messages.push({ id: d.id, time: Date.now(), data: d });
+    // 已经在房间里的重复 join / sync 不再入历史，避免消息越积越多
+    if (d.t === "join" && state && (state.slots.A === d.pid || state.slots.B === d.pid)) return;
+    messages.push({ id: d.id, time: d.ts || Date.now(), data: d });
     state = C.fold(messages);
     myRole = state ? C.roleOf(state, pid) : null;
     ensureBoard();
@@ -831,6 +834,16 @@ safe-buffer/index.js:
       });
     }
   }
+
+  // 定期重播 join / sync，解决双方同时进入、消息互相错过的问题
+  setInterval(function () {
+    if (!mqttClient || !mqttClient.connected || stopped) return;
+    var bothIn = state && state.slots.A && state.slots.B;
+    if (!bothIn) {
+      publish({ t: "sync" });
+      publish({ t: "join" });
+    }
+  }, 4000);
 
   function ensureBoard() {
     if (!state) return;
