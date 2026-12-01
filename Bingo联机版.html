@@ -741,13 +741,12 @@ safe-buffer/index.js:
   var msgSeq = 0;
   var replayedFor = {};
   var BROKERS = [
-    "wss://broker.emqx.io:8084/mqtt",
-    "wss://broker.hivemq.com:8884/mqtt",
-    "wss://test.mosquitto.org:8081"
+    "wss://broker.emqx.io:8084/mqtt"
   ];
   var brokerIdx = 0;
   var connected = false;
   var connectTimer = null;
+  var currentBroker = "";
 
   function mqttTopic() { return "bingo/" + topic; }
 
@@ -762,6 +761,7 @@ safe-buffer/index.js:
     if (!window.mqtt) { setStatus("MQTT 库未加载，请刷新页面。", "err"); return; }
     if (mqttClient) { try { mqttClient.end(true); } catch (e) {} mqttClient = null; }
     var url = BROKERS[brokerIdx % BROKERS.length];
+    currentBroker = url;
     setStatus("正在连接服务器（" + url.split("//")[1].split(":")[0] + "）…");
     mqttClient = window.mqtt.connect(url, {
       clientId: "bingo_" + pid + "_" + Math.random().toString(36).slice(2, 6),
@@ -888,6 +888,7 @@ safe-buffer/index.js:
     if (!el) return;
     el.textContent =
       "连接：" + (connected ? "已连接" : "未连接") +
+      " ｜ 服务器：" + (currentBroker ? currentBroker.replace("wss://", "").split("/")[0] : "-") +
       " ｜ 房间：" + (topic || "未创建") +
       " ｜ 我的身份：" + (myRole || "未加入") +
       " ｜ 消息：" + messages.length;
