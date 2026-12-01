@@ -14,7 +14,7 @@
   .badge .dot { width:9px; height:9px; border-radius:50%; background:var(--brand); }
   .badge.a { background:#fee2e2; color:#b91c1c; } .badge.a .dot { background:var(--a); }
   .badge.b { background:#dbeafe; color:#1d4ed8; } .badge.b .dot { background:var(--b); }
-  .settings { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+  .settings { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 10px; }
   input[type="number"] { width:56px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
   button { font:inherit; font-size:13px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; padding:6px 12px; }
   button:hover:not(:disabled) { border-color:var(--brand); color:var(--brand); }
@@ -30,8 +30,13 @@
   .cell.marked { color:#fff; border-color:transparent; background:linear-gradient(150deg,#6366f1,#4f46e5); }
   .cell.win { outline:3px solid #f59e0b; outline-offset:-3px; }
   .side { width:min(88vw,300px); display:flex; flex-direction:column; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
-  .card h3 { margin:0 0 8px; font-size:13px; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:0 4px 14px rgba(30,41,90,.04); }
+  .card h3 { margin:0 0 8px; font-size:12px; color:var(--muted); letter-spacing:.3px; display:flex; align-items:center; gap:6px; }
+  .chips .chip.a { background:#fee2e2; color:#b91c1c; }
+  .chips .chip.b { background:#dbeafe; color:#1d4ed8; }
+  .chips .chip.me { background:linear-gradient(135deg,var(--brand),#7c3aed); color:#fff; }
+  .chips .empty { font-size:12px; color:#9ca3af; }
+  .count { font-size:11px; color:var(--muted); font-weight:400; }
   .turn { font-size:18px; font-weight:700; }
   .sub { font-size:12px; color:var(--muted); margin-top:4px; }
   .stat { display:flex; justify-content:space-between; font-size:13px; margin:3px 0; }
@@ -95,8 +100,16 @@
       <div class="stat"><span>玩家 B</span><b id="scoreB">0</b></div>
     </div>
     <div class="card">
-      <h3>已叫内容</h3>
+      <h3>📣 全部叫号记录</h3>
       <div class="chips" id="called"></div>
+    </div>
+    <div class="card">
+      <h3>✍️ 我输入过的 <span class="count" id="myCount"></span></h3>
+      <div class="chips" id="myCalled"><span class="empty">还没有</span></div>
+    </div>
+    <div class="card">
+      <h3>🆚 对方输入过的 <span class="count" id="oppCount"></span></h3>
+      <div class="chips" id="oppCalled"><span class="empty">还没有</span></div>
     </div>
     <div class="card">
       <h3>我的进度</h3>
@@ -112,7 +125,7 @@
     <input id="num" autocomplete="off" placeholder="输入要叫的内容，回车" disabled />
     <button class="primary" id="btn-call" disabled>叫号</button>
   </div>
-  <div class="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每个人只能看到自己的棋盘。</div>
+  <div class="hint">你叫的内容会点亮「对方」的棋盘；先让对方棋盘连成 N 条线者获胜。每局结束自动重新打乱棋盘，双方重新准备即可开下一局。</div>
 </footer>
 
 <div class="overlay show" id="startOverlay">
@@ -515,7 +528,13 @@
     if (!state) return;
     var size = state.n * state.n;
     if (!board || board.length !== size) {
-      board = C.shuffle(C.defaultItems(state.n), C.hashSeed("init:" + (myRole || "X") + ":" + state.n));
+      board = C.shuffle(C.defaultItems(state.n), Date.now());
+      boardRound = state.round;
+      return;
+    }
+    // 新的一局开始 → 自动随机打乱棋盘
+    if (state.started && state.round && state.round !== boardRound) {
+      board = C.shuffle(board, Date.now());
       boardRound = state.round;
     }
   }
@@ -606,13 +625,37 @@
 
     var called = $("called");
     called.innerHTML = "";
-    var last = state.calls.length ? state.calls[state.calls.length - 1].item : null;
-    state.calls.forEach(function (c, idx) {
-      var chip = document.createElement("span");
-      chip.className = "chip" + (c.item === last ? " last" : "");
-      chip.textContent = c.item;
-      called.appendChild(chip);
+    if (!state.calls.length) {
+      called.innerHTML = '<span class="empty">还没有</span>';
+    } else {
+      var lastCall = state.calls[state.calls.length - 1];
+      state.calls.forEach(function (c) {
+        var chip = document.createElement("span");
+        chip.className = "chip " + (c.by === "A" ? "a" : "b") + (c === lastCall ? " last" : "");
+        chip.textContent = c.item;
+        called.appendChild(chip);
+      });
+    }
+
+    var myCalls = [], oppCalls = [];
+    state.calls.forEach(function (c) {
+      if (c.by === myRole) myCalls.push(c.item);
+      else oppCalls.push(c.item);
     });
+    function fill(el, list, cls) {
+      el.innerHTML = "";
+      if (!list.length) { el.innerHTML = '<span class="empty">还没有</span>'; return; }
+      list.forEach(function (it) {
+        var chip = document.createElement("span");
+        chip.className = "chip " + cls;
+        chip.textContent = it;
+        el.appendChild(chip);
+      });
+    }
+    fill($("myCalled"), myCalls, "me");
+    fill($("oppCalled"), oppCalls, "b");
+    $("myCount").textContent = myCalls.length ? "(" + myCalls.length + ")" : "";
+    $("oppCount").textContent = oppCalls.length ? "(" + oppCalls.length + ")" : "";
 
     var canCall = !!myRole && state.started && !state.over && myTurn;
     $("num").disabled = !canCall;
