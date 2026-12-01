@@ -383,6 +383,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
 <script>
 /**
  * Bingo 双人对战 —— 纯前端核心逻辑（无服务器）
@@ -714,71 +715,72 @@
     boot();
   }
 
-  async function boot() {
+  var mqttClient = null;
+  var seen = {};
+  var msgSeq = 0;
+  var replayedFor = {};
+
+  function mqttTopic() { return "bingo/" + topic; }
+
+  function boot() {
     stopped = false;
-    try { await C.publish(topic, { t: "join", pid: pid }); } catch (e) { setStatus("连接失败：" + e.message, "err"); }
-    startStream();
+    connectMQTT();
   }
 
-  var es = null;
-  var seen = {};
-  var polling = false;
-  var pollTimer = null;
-  var lastId = "all";
+  function connectMQTT() {
+    if (!window.mqtt) { setStatus("MQTT 库加载失败，请刷新页面。", "err"); return; }
+    if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
+    mqttClient = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+      clientId: "bingo_" + pid + "_" + Math.random().toString(36).slice(2, 6),
+      clean: true,
+      keepalive: 30,
+      reconnectPeriod: 2500,
+      connectTimeout: 10000
+    });
+    mqttClient.on("connect", function () {
+      mqttClient.subscribe(mqttTopic(), { qos: 0 }, function (err) {
+        if (err) { setStatus("订阅失败：" + err.message, "err"); return; }
+        setStatus("已连接，等待操作…", "ok");
+        publish({ t: "sync" });
+        publish({ t: "join" });
+      });
+    });
+    mqttClient.on("message", function (t, payload) {
+      var d = null;
+      try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+      receive(d);
+    });
+    mqttClient.on("reconnect", function () { setStatus("正在重连…", "err"); });
+    mqttClient.on("error", function (e) { setStatus("连接异常：" + (e.message || e), "err"); });
+  }
 
-  function applyMessage(id, time, data) {
-    if (!data || !data.t || seen[id]) return;
-    seen[id] = true;
-    messages.push({ id: id, time: time, data: data });
+  function publish(data) {
+    if (!mqttClient || !mqttClient.connected) { setStatus("还没连上服务器，请稍候…", "err"); return; }
+    if (!data.id) { msgSeq++; data.id = pid + "-" + msgSeq; data.from = pid; }
+    mqttClient.publish(mqttTopic(), JSON.stringify(data), { qos: 0 });
+    receive(data);
+  }
+
+  function receive(d) {
+    if (!d || !d.t) return;
+    if (d.id && seen[d.id]) return;
+    if (d.id) seen[d.id] = true;
+    messages.push({ id: d.id, time: Date.now(), data: d });
     state = C.fold(messages);
     myRole = state ? C.roleOf(state, pid) : null;
     ensureBoard();
     render();
     checkWin();
-  }
-
-  function startStream() {
-    if (!window.EventSource) { startPolling(); return; }
-    var url = C.NTFY + "/" + encodeURIComponent(topic) + "/sse?since=all";
-    es = new EventSource(url);
-    es.onopen = function () { setStatus("已连接，等待操作…"); };
-    es.onmessage = function (e) {
-      var obj = null;
-      try { obj = JSON.parse(e.data); } catch (err) { return; }
-      if (!obj || obj.event !== "message") return;
-      var data = null;
-      try { data = JSON.parse(obj.message); } catch (err) { return; }
-      applyMessage(obj.id, obj.time, data);
-    };
-    es.onerror = function () {
-      if (es) { try { es.close(); } catch (err) {} es = null; }
-      startPolling();
-    };
-    // 5 秒内没有任何消息/打开事件，也切轮询
-    setTimeout(function () { if (!es && !polling) startPolling(); }, 5000);
-  }
-
-  function startPolling() {
-    if (polling || stopped) return;
-    polling = true;
-    setStatus("推送不可用，已切换为轮询同步…", "ok");
-    pollLoop();
-  }
-
-  async function pollOnce() {
-    try {
-      var batch = await C.fetchSince(topic, lastId);
-      if (batch.length) {
-        lastId = batch[batch.length - 1].id;
-        batch.forEach(function (m) { applyMessage(m.id, m.time, m.data); });
-      }
-    } catch (e) { /* 下一轮重试 */ }
-  }
-
-  async function pollLoop() {
-    if (stopped) return;
-    await pollOnce();
-    pollTimer = setTimeout(pollLoop, 2500);
+    // 有人新进来同步 → 把自己的历史消息重放给他
+    if (d.t === "sync" && d.from && d.from !== pid && !replayedFor[d.from]) {
+      replayedFor[d.from] = true;
+      var out = messages.filter(function (m) { return m.data.t !== "sync" && m.data.id; }).slice(-80);
+      out.forEach(function (m) {
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(mqttTopic(), JSON.stringify(m.data), { qos: 0 });
+        }
+      });
+    }
   }
 
   function ensureBoard() {
@@ -937,23 +939,12 @@
     var done = C.completed(board, markedSet(), state.n);
     if (done.count >= state.target && loseSent !== state.round) {
       loseSent = state.round;
-      try { await C.publish(topic, { t: "lose", pid: pid }); } catch (e) {}
+      publish({ t: "lose", pid: pid });
     }
   }
 
   async function act(obj) {
-    var data = Object.assign({ pid: pid }, obj);
-    for (var i = 0; i < 3; i++) {
-      try {
-        await C.publish(topic, data);
-        if (polling) setTimeout(pollOnce, 250);
-        return;
-      }
-      catch (e) {
-        if (i === 2) setStatus("发送失败：" + e.message + "（已重试 3 次）", "err");
-        else await new Promise(function (r) { setTimeout(r, 700); });
-      }
-    }
+    publish(Object.assign({ pid: pid }, obj));
   }
 
   async function callItem() {
@@ -1025,12 +1016,11 @@
 
   $("btn-again").addEventListener("click", function () { $("overOverlay").classList.remove("show"); act({ t: "restart" }); });
 
-  $("btn-leave").addEventListener("click", async function () {
+  $("btn-leave").addEventListener("click", function () {
     if (!confirm("确定退出？位置会释放给别人。")) return;
-    await act({ t: "leave" });
+    publish(Object.assign({ pid: pid }, { t: "leave" }));
     stopped = true;
-    clearTimeout(pollTimer);
-    clearInterval(pingTimer);
+    setTimeout(function () { try { if (mqttClient) mqttClient.end(true); } catch (e) {} }, 400);
     $("exitOverlay").classList.add("show");
     setStatus("已退出房间。", "ok");
   });
@@ -1047,8 +1037,9 @@
   window.addEventListener("pagehide", function () {
     if (stopped || !myRole) return;
     try {
-      navigator.sendBeacon(C.NTFY + "/" + encodeURIComponent(topic),
-        new Blob([JSON.stringify({ t: "leave", pid: pid })], { type: "text/plain" }));
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(mqttTopic(), JSON.stringify({ t: "leave", pid: pid, id: pid + "-leave" }), { qos: 0 });
+      }
     } catch (e) { /* ignore */ }
   });
 })();
