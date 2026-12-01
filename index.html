@@ -283,6 +283,15 @@
   .hint{ color:#b39a9c; }
   .ready-btn{ box-shadow:0 10px 22px rgba(251,113,133,.24); }
 </style>
+<style>
+  /* 底部操作栏固定在最下方 */
+  footer{
+    position:fixed; left:0; right:0; bottom:0; z-index:15;
+    padding-bottom:calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  body{ padding-bottom:110px; }
+  @media (max-width:760px){ body{ padding-bottom:126px; } }
+</style>
 </head>
 <body>
 
