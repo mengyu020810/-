@@ -743,7 +743,7 @@
       setStatus("已连接，等待操作…", "ok");
       updateHint();
       publish({ t: "sync" });
-      publish({ t: "join" });
+      publish({ t: "join", pid: pid });
     };
     es.onmessage = function (e) {
       var obj = null;
@@ -827,7 +827,7 @@
     var bothIn = state && state.slots.A && state.slots.B;
     if (!bothIn) {
       publish({ t: "sync" });
-      publish({ t: "join" });
+      publish({ t: "join", pid: pid });
     }
   }, 4000);
 
